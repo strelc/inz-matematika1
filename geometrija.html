@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premica in ravnina v prostoru 3D – VŠGI Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .geo-layout { display: grid; grid-template-columns: 1fr 1.3fr; gap: 24px; align-items: start; }
+        .obj-card { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+        .obj-card h4 { margin: 0 0 8px 0; font-size: 0.92rem; color: #1e293b; }
+        .xyz-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .xyz-grid div { display: flex; align-items: center; gap: 4px; }
+        .xyz-grid span { font-size: 0.82rem; font-weight: 600; color: #64748b; }
+        .xyz-grid input { width: 100%; padding: 6px; text-align: center; font-family: 'Consolas', monospace; font-weight: 600; }
+        .canvas-wrap { width: 100%; height: 520px; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #0f172a; position: relative; }
+        #geo-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+        #geo-canvas:active { cursor: grabbing; }
+        .canvas-reset { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.15); color: #f8fafc; border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer; }
+        .canvas-reset:hover { background: rgba(255,255,255,0.28); }
+        .plot-hint { font-size: 0.85rem; color: #64748b; text-align: center; margin-top: 8px; }
+        @media (max-width: 920px) { .geo-layout { grid-template-columns: 1fr; } .canvas-wrap { height: 420px; } }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Premica in ravnina v prostoru (Poglavje 2.3)</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <div class="toolbar" style="margin-top:16px;">
+            <div class="field" style="flex: 1.4; min-width: 220px;">
+                <label>1. Geometrijski sklop:</label>
+                <select id="scenario-select" onchange="onScenarioChange()">
+                    <option value="colCopl">Ravnina Π skozi 3 točke & Komplanarnost 4 točk</option>
+                    <option value="pointLine">Premica p (3 oblike) & Razdalja točke d(T₁, p)</option>
+                    <option value="pointPlane">Ravnina Π (splošna + odsekovna) & Razdalja d(T, Π)</option>
+                    <option value="lineLine">Dve premici (sekajoči, vzporedni, mimobežnici)</option>
+                    <option value="linePlane">Premica p in ravnina Π (prebodišče P, kot α)</option>
+                    <option value="twoPlanes">Dve ravnini Π₁ in Π₂ (sleme strehe, kot φ)</option>
+                </select>
+            </div>
+
+            <div class="field" style="flex: 1.8; min-width: 250px;">
+                <label>2. Primeri in vaje iz skripte (Poglavje 2.3):</label>
+                <select id="preset-select" onchange="applyPreset()"></select>
+            </div>
+
+            <div class="field">
+                <label>Zapis števil:</label>
+                <label style="display:flex; align-items:center; gap:6px; height:38px; color:#1e293b; cursor:pointer;">
+                    <input type="checkbox" id="use-fractions" checked onchange="calculate()"> Točni ulomki
+                </label>
+            </div>
+        </div>
+
+        <div id="context-box" class="eng-context"></div>
+
+        <div class="geo-layout">
+            <div>
+                <div id="inputs-container"></div>
+                <div style="display:flex; gap:10px; margin-top:14px;">
+                    <button class="btn btn-success" style="flex:1;" onclick="calculate()">⚡ Izračunaj in izriši</button>
+                    <button class="btn btn-outline" onclick="randomizeInputs()">🎲 Naključni podatki</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="canvas-wrap">
+                    <canvas id="geo-canvas"></canvas>
+                    <button class="canvas-reset" onclick="resetCamera()">Ponastavi pogled</button>
+                </div>
+                <div class="plot-hint">
+                    🖱️ <strong>Miška:</strong> levi klik + premik za 3D vrtenje, kolesce za povečavo.<br>
+                    📱 <strong>Zaslon na dotik:</strong> en prst za vrtenje, dva prsta (pinch) za povečavo.
+                </div>
+            </div>
+        </div>
+
+        <div id="result-box" class="result-panel" style="display:none;">
+            <h3 style="margin-bottom:10px;">Povzetek ugotovitev</h3>
+            <div id="result-latex"></div>
+        </div>
+
+        <div id="steps-box" class="steps-panel" style="display:none;">
+            <h3 style="margin-bottom:10px;">Analitični postopek po Pravilih 2.5 – 2.13 iz skripte</h3>
+            <div id="steps-list"></div>
+        </div>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    if (typeof window.initPortal === 'function') initPortal('geometrija');
+
+    const SCENARIO_INPUTS = {
+        colCopl: [
+            { id: 'A', label: 'Točka A', color: '#ef4444', def: [0, 1, 9] },
+            { id: 'B', label: 'Točka B', color: '#3b82f6', def: [1, 0, 5] },
+            { id: 'C', label: 'Točka C', color: '#22c55e', def: [2, 2, 7] },
+            { id: 'D', label: 'Točka D (4. točka za preverjanje komplanarnosti)', color: '#c084fc', def: [3, 1, 3] }
+        ],
+        pointLine: [
+            { id: 'T', label: 'Zunanja točka T₁ (za razdaljo do premice)', color: '#ef4444', def: [0, 1, 3] },
+            { id: 'P', label: 'Premica p: Začetna točka T₀', color: '#3b82f6', def: [1, -1, 2] },
+            { id: 'v', label: 'Premica p: Smerni vektor s', color: '#3b82f6', def: [2, 1, 2], nonZero: true }
+        ],
+        pointPlane: [
+            { id: 'T', label: 'Točka T(x₀, y₀, z₀)', color: '#ef4444', def: [2, -1, 3] },
+            { id: 'P', label: 'Ravnina Π: Znana točka T₀ v ravnini', color: '#22c55e', def: [0, 0, 7] },
+            { id: 'n', label: 'Ravnina Π: Normalni vektor n = (A, B, C)', color: '#22c55e', def: [2, -2, 1], nonZero: true }
+        ],
+        lineLine: [
+            { id: 'P1', label: 'Premica p₁: Točka r₁', color: '#ef4444', def: [1, 0, 2] },
+            { id: 'v1', label: 'Premica p₁: Smerni vektor s₁', color: '#ef4444', def: [1, 1, 0], nonZero: true },
+            { id: 'P2', label: 'Premica p₂: Točka r₂', color: '#3b82f6', def: [0, 1, 1] },
+            { id: 'v2', label: 'Premica p₂: Smerni vektor s₂', color: '#3b82f6', def: [0, 1, 1], nonZero: true }
+        ],
+        linePlane: [
+            { id: 'A', label: 'Premica p: Začetna točka T₀', color: '#3b82f6', def: [1, 1, 0] },
+            { id: 'v', label: 'Premica p: Smerni vektor s', color: '#3b82f6', def: [2, -3, -1], nonZero: true },
+            { id: 'B', label: 'Ravnina Π: Točka v ravnini', color: '#22c55e', def: [0, 0, -1] },
+            { id: 'n', label: 'Ravnina Π: Normalni vektor n = (A, B, C)', color: '#22c55e', def: [2, -3, -1], nonZero: true }
+        ],
+        twoPlanes: [
+            { id: 'P1', label: 'Ravnina Π₁: Točka v prvi ravnini', color: '#ef4444', def: [-1, 0, 1] },
+            { id: 'n1', label: 'Ravnina Π₁: Normala n₁', color: '#ef4444', def: [3, 0, -4], nonZero: true },
+            { id: 'P2', label: 'Ravnina Π₂: Točka v drugi ravnini', color: '#3b82f6', def: [3, 0, 1] },
+            { id: 'n2', label: 'Ravnina Π₂: Normala n₂', color: '#3b82f6', def: [3, 0, 4], nonZero: true }
+        ]
+    };
+
+    // Natančni primeri in vaje iz Poglavja 2.3 vaše skripte
+    const PRESETS = {
+        colCopl: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.2)', name: 'Primer 2.14 (str. 35): Ravnina Π skozi A(0,1,9), B(1,0,5), C(2,2,7) → 2x−2y+z−7=0', data: { A:[0,1,9], B:[1,0,5], C:[2,2,7], D:[3,1,3] }, info: '<strong>Primer 2.14 iz skripte (str. 35–36):</strong> Vektorja v ravnini sta $\\vec{AB}=(1,-1,-4)$ in $\\vec{AC}=(2,1,-2)$, njun vektorski produkt $\\vec{n}=(6,-6,3)$ po krajšanju s $3$ da normalo $(2,-2,1)$ in splošno enačbo $2x - 2y + z - 7 = 0$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.2)', name: 'Vaja 7 (str. 43): Ravnina skozi A(2,0,0), B(0,3,0), C(1,1,2) in odsekovna oblika', data: { A:[2,0,0], B:[0,3,0], C:[1,1,2], D:[0,0,12] }, info: '<strong>Vaja 7 iz skripte (str. 43–44):</strong> Dobimo ravnino $6x + 4y + z - 12 = 0$ oziroma v odsekovni obliki $\\frac{x}{2} + \\frac{y}{3} + \\frac{z}{12} = 1$.' },
+            { group: 'Gradbeništvo (VŠGI Kranj)', name: 'Opažna plošča: Preverjanje ravnosti 4 vogalov (komplanarnost)', data: { A:[0,0,1], B:[4,0,2], C:[0,4,2], D:[4,4,3] }, info: '<strong>Gradbeni kontekst:</strong> Ker je mešani produkt $(\\vec{AB}, \\vec{AC}, \\vec{AD}) = 0$, vsi štirje vogali ležijo v isti ravnini (plošča ni torzijsko zvita).' },
+            { group: 'Gradbeništvo (VŠGI Kranj)', name: 'Geodetska zakoličba: 3 kolinearne točke osi objekta', data: { A:[-2,-2,-1], B:[2,2,1], C:[6,6,3], D:[0,4,2] }, info: '<strong>Kolinearnost:</strong> Ker je $\\vec{AB}\\times\\vec{AC} = \\vec{0}$, točke $A, B, C$ ležijo na isti premici.' }
+        ],
+        pointLine: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Primer 2.12 (str. 33): Razdalja točke A(0,1,3) od premice (x−1)/2 = (y+1)/1 = (z−2)/2', data: { T:[0,1,3], P:[1,-1,2], v:[2,1,2] }, info: '<strong>Primer 2.12 iz skripte (str. 33):</strong> Iz kanonične oblike preberemo $T_0(1,-1,2)$ in $\\vec{s}=(2,1,2)$. Produkt $\\vec{s}\\times\\vec{T_0 A} = (-3,-4,5)$, razdalja pa $d = \\frac{\\sqrt{50}}{3} = \\frac{5\\sqrt{2}}{3} \\approx 2.36$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Inž. primer 2.5 (str. 31): Padec kanalizacijske cevi 2 % proti severu', data: { T:[0,5,2], P:[0,0,4], v:[0,1,-0.02] }, info: '<strong>Inženirski primer 2.5 iz skripte (str. 31–32, pomanjšane koordinate za 3D prikaz):</strong> Cev poteka v smeri osi $y$ s padcem $2\\%$, zato je smerni vektor $\\vec{s} = (0, 1, -0.02)$ – na vsak meter proti severu se višina $z$ zniža za $2\\text{ cm}$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Primer 2.10 (str. 30): Vse 3 oblike premice skozi A(1,0,2) s smerjo s=(1,−1,−2)', data: { T:[2,-1,0], P:[1,0,2], v:[1,-1,-2] }, info: '<strong>Primer 2.10 iz skripte (str. 30):</strong> Ker točka $B(2,-1,0)$ leži na premici skozi $A(1,0,2)$, je njena razdalja do premice enaka $0$. Spodaj so izpisane vektorska, parametrična in kanonična oblika.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Vaja 5b (str. 43): Razdalja točke T(3,−1,2) od premice (x−1)/2 = y/3 = −z', data: { T:[3,-1,2], P:[1,0,0], v:[2,3,-1] }, info: '<strong>Vaja 5b iz skripte (str. 43–44):</strong> Najkrajša razdalja znaša $d = \\sqrt{\\frac{125}{14}} \\approx 2.988$.' }
+        ],
+        pointPlane: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.2)', name: 'Primer 2.16 (str. 37): Odsekovna oblika ravnine 2x − 3y + 4z − 12 = 0 (m=6, n=−4, p=3)', data: { T:[0,0,0], P:[6,0,0], n:[2,-3,4] }, info: '<strong>Primer 2.16 iz skripte (str. 37):</strong> Ravnina $2x - 3y + 4z = 12$ seka koordinatne osi v odsekih $m = 6$, $n = -4$ in $p = 3$ (na 3D grafu je izrisan oranžen odsekovni trikotnik kot na sliki v skripti!).' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.2)', name: 'Primer 2.17 (str. 37): Razdalja točke T(2,−1,3) od ravnine 2x − 2y + z − 7 = 0 → d = 2/3', data: { T:[2,-1,3], P:[0,0,7], n:[2,-2,1] }, info: '<strong>Primer 2.17 iz skripte (str. 37–38):</strong> Po Pravilu 2.11 je dolžina normale $\\|\\vec{n}\\| = 3$, števec $|4 + 2 + 3 - 7| = 2$, razdalja pa natanko $d(T, \\Pi) = \\frac{2}{3}$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.2)', name: 'Inž. primer 2.6 (str. 38): Naklon strehe x + y + √2·z = 10 → 45° (100 %)', data: { T:[0,0,0], P:[5,5,0], n:[1,1,1.41421356] }, info: '<strong>Inženirski primer 2.6 iz skripte (str. 38–39):</strong> Normala strešine $\\vec{n}_1 = (1, 1, \\sqrt{2})$ oklepa z normalo vodoravnih tal $\\vec{n}_2 = (0,0,1)$ kot $\\varphi = 45^\\circ$, kar v gradbeništvu pomeni $100\\%$ naklon strehe.' }
+        ],
+        lineLine: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Primer 2.13 (str. 34): Cevi mimobežnici p₁ in p₂ → najkrajša razdalja d = √3 ≈ 1.732', data: { P1:[1,0,2], v1:[1,1,0], P2:[0,1,1], v2:[0,1,1] }, info: '<strong>Primer 2.13 iz skripte (str. 34):</strong> Povezovalni vektor je $(-1,1,-1)$, vektorski produkt smeri $(1,-1,1)$, mešani produkt $-3$, najkrajši osni odmik med cevema pa $d = \\frac{|-3|}{\\sqrt{3}} = \\sqrt{3} \\approx 1.732$ (rumena skupna pravokotnica $N_1 N_2$).' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.1)', name: 'Vaja 6 (str. 43): Inštalacijski cevi → mimobežnici na razdalji 1 / √54 ≈ 0.136', data: { P1:[1,2,0], v1:[1,-1,3], P2:[0,1,1], v2:[2,0,-1] }, info: '<strong>Vaja 6 iz skripte (str. 43–44):</strong> Mešani produkt je $-1 \\neq 0$, zato se cevi ne sekata; najmanjši odmik znaša $d = \\frac{1}{\\sqrt{54}} \\approx 0.136$.' },
+            { group: 'Šolski primeri', name: 'Sekajoči se premici v prostoru', data: { P1:[0,0,0], v1:[1,1,0], P2:[0,0,0], v2:[1,-1,1] }, info: '' },
+            { group: 'Šolski primeri', name: 'Vzporedni premici (konstantna razdalja)', data: { P1:[0,0,0], v1:[1,1,0], P2:[0,4,3], v2:[2,2,0] }, info: '' }
+        ],
+        linePlane: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.3)', name: 'Primer 2.18 (str. 39): Preboj cevi (x−1)/2 = (1−y)/3 = −z skozi steno 2x−3y−z = 1', data: { A:[1,1,0], v:[2,-3,-1], B:[0,0,-1], n:[2,-3,-1] }, info: '<strong>Primer 2.18 iz skripte (str. 39–40):</strong> Pozor pri zapisu $(1-y)/3 = (y-1)/(-3)$, kar da smerni vektor $\\vec{s}=(2,-3,-1)$! Parameter preboja je $t = \\frac{1}{7}$, točka preboja cevi skozi steno pa $P\\left(\\frac{9}{7}, \\frac{4}{7}, -\\frac{1}{7}\\right)$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.3)', name: 'Primer 2.19 (str. 40): Kot α med premico s=(1,1,0) in ravnino x − z = 5 → α = 30°', data: { A:[2,1,3], v:[1,1,0], B:[5,0,0], n:[1,0,-1] }, info: '<strong>Primer 2.19 iz skripte (str. 40):</strong> Po Pravilu 2.13 računamo $\\sin\\alpha = \\frac{|\\vec{s}\\cdot\\vec{n}|}{\\|\\vec{s}\\|\\cdot\\|\\vec{n}\\|} = \\frac{1}{\\sqrt{2}\\cdot\\sqrt{2}} = \\frac{1}{2}$, od koder sledi kot $\\alpha = 30^\\circ$.' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.3)', name: 'Vaja 8 (str. 44): Preboj in kot med premico ter ravnino 2x − y + 3z = 6', data: { A:[1,-2,0], v:[1,2,-1], B:[3,0,0], n:[2,-1,3] }, info: '<strong>Vaja 8 iz skripte (str. 44):</strong> Točka preboja je $P\\left(\\frac{1}{3}, -\\frac{10}{3}, \\frac{2}{3}\\right)$ pri $t = -\\frac{2}{3}$, vpadni kot pa $\\alpha \\approx 19.1^\\circ$.' },
+            { group: 'Šolski primeri', name: 'Premica vzporedna ravnini Π (brez prebodišča)', data: { A:[0,0,4], v:[1,2,0], B:[0,0,0], n:[0,0,1] }, info: '' }
+        ],
+        twoPlanes: [
+            { group: 'Primeri iz skripte (Poglavje 2.3.3)', name: 'Inž. primer 2.7 (str. 41): Sleme dvokapnice Π₁: 3x−4z+7=0 in Π₂: 3x+4z−13=0', data: { P1:[-1,0,1], n1:[3,0,-4], P2:[3,0,1], n2:[3,0,4] }, info: '<strong>Inženirski primer 2.7 iz skripte (str. 41–42):</strong> Normali strešin $\\vec{n}_1=(3,0,-4)$ in $\\vec{n}_2=(3,0,4)$ dasta smer slemena $\\vec{s}=(0,1,0)$. Sleme je vodoravno in poteka skozi točko $T(1, 0, 2.5)$ na konstantni višini $z = 2.5\\text{ m}$!' },
+            { group: 'Primeri iz skripte (Poglavje 2.3.3)', name: 'Vaja 9 (str. 44): Presečnica (sleme) in kot med strešinama x+2y−z=4 ter 2x−y+z=1', data: { P1:[0,2,0], n1:[1,2,-1], P2:[0,-1,0], n2:[2,-1,1] }, info: '<strong>Vaja 9 iz skripte (str. 44–45):</strong> Smer slemena je $\\vec{s} = \\vec{n}_1\\times\\vec{n}_2 = (1, -3, -5)$, kot med strešinama pa $\\varphi = \\arccos(1/6) \\approx 80.4^\\circ$.' },
+            { group: 'Šolski primeri', name: 'Vzporedni ravnini Π₁ in Π₂ (etažni plošči na razdalji 4 m)', data: { P1:[0,0,0], n1:[0,0,1], P2:[0,0,4], n2:[0,0,1] }, info: '' }
+        ]
+    };
+
+    const vAdd = (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+    const vSub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const vMul = (a, k) => [a[0]*k, a[1]*k, a[2]*k];
+    const vDot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const vCross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+    const vNorm = (a) => Math.sqrt(vDot(a, a));
+    const ptLatex = (p, useFrac) => `(${p.map(c => numToLatex(c, useFrac)).join(',\\; ')})`;
+
+    function planeEqLatex(P, n, useFrac) {
+        const D = -vDot(n, P);
+        const parts = [], vars = ['x', 'y', 'z'];
+        n.forEach((coef, idx) => {
+            if (Math.abs(coef) < 1e-9) return;
+            const sign = coef >= 0 ? (parts.length ? ' + ' : '') : (parts.length ? ' - ' : '-');
+            const absVal = Math.abs(coef);
+            const cStr = Math.abs(absVal - 1) < 1e-9 ? '' : numToLatex(absVal, useFrac);
+            parts.push(`${sign}${cStr}${vars[idx]}`);
+        });
+        if (Math.abs(D) > 1e-9) parts.push(`${D >= 0 ? ' + ' : ' - '}${numToLatex(Math.abs(D), useFrac)}`);
+        return (parts.length ? parts.join('') : '0') + ' = 0';
+    }
+
+    // Odsekovna oblika ravnine x/m + y/n + z/p = 1 (Pravilo 2.10, str. 36)
+    function interceptFormObj(P, n, useFrac) {
+        const rhs = vDot(n, P); // Ax + By + Cz = rhs
+        if (Math.abs(rhs) < 1e-8 || Math.abs(n[0]) < 1e-8 || Math.abs(n[1]) < 1e-8 || Math.abs(n[2]) < 1e-8) {
+            return { exists: false, tex: '\\text{Odsekovna oblika ne obstaja (ravnina gre skozi izhodišče ali je vzporedna osi).}' };
+        }
+        const m = rhs / n[0], nn = rhs / n[1], p = rhs / n[2];
+        return {
+            exists: true, m, n: nn, p,
+            tex: `\\frac{x}{${numToLatex(m, useFrac)}} + \\frac{y}{${numToLatex(nn, useFrac)}} + \\frac{z}{${numToLatex(p, useFrac)}} = 1 \\quad \\big(m=${numToLatex(m, useFrac)},\\; n=${numToLatex(nn, useFrac)},\\; p=${numToLatex(p, useFrac)}\\big)`
+        };
+    }
+
+    // Kanonična oblika premice z obravnavo ničel v smernem vektorju (Opomba str. 31)
+    function canonicalLineLatex(P, s, useFrac) {
+        const vars = ['x', 'y', 'z'];
+        const ratios = [], fixed = [];
+        for (let i = 0; i < 3; i++) {
+            const pVal = P[i], sVal = s[i];
+            const num = Math.abs(pVal) < 1e-9 ? vars[i] : `${vars[i]} ${pVal > 0 ? '-' : '+'} ${numToLatex(Math.abs(pVal), useFrac)}`;
+            if (Math.abs(sVal) < 1e-9) fixed.push(`${vars[i]} = ${numToLatex(pVal, useFrac)}`);
+            else ratios.push(`\\frac{${num}}{${numToLatex(sVal, useFrac)}}`);
+        }
+        return ratios.join(' = ') + (fixed.length ? `, \\quad ${fixed.join(',\\; ')}` : '');
+    }
+
+    // --- 3D CANVAS POGON ---
+    const canvas = document.getElementById('geo-canvas');
+    const ctx = canvas.getContext('2d');
+    let camYaw = -0.68, camPitch = 0.40, camZoom = 1.0;
+    let geoScene = { planes: [], tris: [], lines: [], points: [], focusPts: [[0,0,0]] };
+
+    function resetCamera() { camYaw = -0.68; camPitch = 0.40; camZoom = 1.0; drawGeoScene(); }
+
+    function project3D(pt, w, h, baseScale) {
+        const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
+        const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+        const x1 = pt[0] * cosY - pt[1] * sinY;
+        const y1 = pt[0] * sinY + pt[1] * cosY;
+        const z1 = pt[2];
+        const sx = x1, sy = z1 * cosP - y1 * sinP, depth = y1 * cosP + z1 * sinP;
+        const persp = 50 / (50 + depth * 0.38);
+        const s = baseScale * Math.max(0.45, Math.min(1.75, persp));
+        return { x: w / 2 + sx * s, y: h / 2 - sy * s, depth };
+    }
+
+    function makePlaneQuads(center, normal, halfSize, fill, stroke) {
+        const nLen = vNorm(normal);
+        if (nLen < 1e-9) return [];
+        const n = vMul(normal, 1 / nLen);
+        const helper = (Math.abs(n[0]) < 0.8) ? [1, 0, 0] : [0, 1, 0];
+        let u = vCross(n, helper); u = vMul(u, 1 / vNorm(u));
+        let v = vCross(n, u); v = vMul(v, 1 / vNorm(v));
+        const N = 4, quads = [];
+        for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+                const u0 = -halfSize + (2 * halfSize * i) / N, u1 = -halfSize + (2 * halfSize * (i + 1)) / N;
+                const v0 = -halfSize + (2 * halfSize * j) / N, v1 = -halfSize + (2 * halfSize * (j + 1)) / N;
+                quads.push({
+                    pts: [
+                        vAdd(center, vAdd(vMul(u, u0), vMul(v, v0))),
+                        vAdd(center, vAdd(vMul(u, u1), vMul(v, v0))),
+                        vAdd(center, vAdd(vMul(u, u1), vMul(v, v1))),
+                        vAdd(center, vAdd(vMul(u, u0), vMul(v, v1)))
+                    ], fill, stroke
+                });
+            }
+        }
+        return quads;
+    }
+
+    function drawGeoScene() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(280, rect.width), h = Math.max(280, rect.height);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+
+        let maxC = 6;
+        geoScene.focusPts.forEach(p => { maxC = Math.max(maxC, Math.abs(p[0]) + 2, Math.abs(p[1]) + 2, Math.abs(p[2]) + 2); });
+        const lim = Math.min(22, Math.ceil(maxC));
+        const baseScale = (Math.min(w, h) * 0.38 / lim) * camZoom;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)'; ctx.lineWidth = 1;
+        const step = lim > 10 ? 2 : 1;
+        for (let g = -lim; g <= lim; g += step) {
+            const p1 = project3D([g, -lim, 0], w, h, baseScale), p2 = project3D([g, lim, 0], w, h, baseScale);
+            ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            const q1 = project3D([-lim, g, 0], w, h, baseScale), q2 = project3D([lim, g, 0], w, h, baseScale);
+            ctx.beginPath(); ctx.moveTo(q1.x, q1.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+        }
+
+        [['x', [lim,0,0], [-lim,0,0]], ['y', [0,lim,0], [0,-lim,0]], ['z', [0,0,lim], [0,0,-lim]]].forEach(([lbl, pos, neg]) => {
+            const a = project3D(neg, w, h, baseScale), b = project3D(pos, w, h, baseScale);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 13px Segoe UI, sans-serif';
+            ctx.fillText(lbl, b.x + 6, b.y + 4);
+        });
+
+        const allPolys = [];
+        geoScene.planes.forEach(pl => {
+            makePlaneQuads(pl.center, pl.normal, pl.size || 6.5, pl.fill, pl.stroke).forEach(q => {
+                const pts2 = q.pts.map(p => project3D(p, w, h, baseScale));
+                const depth = pts2.reduce((s, p) => s + p.depth, 0) / pts2.length;
+                allPolys.push({ pts2, fill: q.fill, stroke: q.stroke, depth, lw: 0.6 });
+            });
+        });
+        geoScene.tris.forEach(tr => {
+            const pts2 = tr.pts.map(p => project3D(p, w, h, baseScale));
+            const depth = pts2.reduce((s, p) => s + p.depth, 0) / pts2.length;
+            allPolys.push({ pts2, fill: tr.fill, stroke: tr.stroke, depth, lw: 2 });
+        });
+        allPolys.sort((a, b) => b.depth - a.depth);
+
+        allPolys.forEach(q => {
+            ctx.beginPath();
+            ctx.moveTo(q.pts2[0].x, q.pts2[0].y);
+            for (let i = 1; i < q.pts2.length; i++) ctx.lineTo(q.pts2[i].x, q.pts2[i].y);
+            ctx.closePath();
+            ctx.fillStyle = q.fill; ctx.fill();
+            ctx.strokeStyle = q.stroke; ctx.lineWidth = q.lw; ctx.stroke();
+        });
+
+        geoScene.lines.forEach(ln => {
+            const a = project3D(ln.p1, w, h, baseScale), b = project3D(ln.p2, w, h, baseScale);
+            ctx.save();
+            ctx.strokeStyle = ln.color; ctx.lineWidth = ln.width || 2.8;
+            if (ln.dashed) ctx.setLineDash([6, 5]);
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.setLineDash([]);
+            if (ln.label) {
+                const midX = 0.72 * b.x + 0.28 * a.x, midY = 0.72 * b.y + 0.28 * a.y;
+                ctx.font = 'bold 13px Segoe UI, sans-serif';
+                ctx.fillStyle = '#0f172a'; ctx.fillText(ln.label, midX + 7, midY - 5);
+                ctx.fillStyle = ln.color; ctx.fillText(ln.label, midX + 6, midY - 6);
+            }
+            ctx.restore();
+        });
+
+        geoScene.points.forEach(pt => {
+            const c = project3D(pt.p, w, h, baseScale);
+            ctx.beginPath(); ctx.fillStyle = pt.color; ctx.arc(c.x, c.y, pt.size || 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+            if (pt.label) {
+                ctx.font = 'bold 13px Segoe UI, sans-serif';
+                ctx.fillStyle = '#0f172a'; ctx.fillText(pt.label, c.x + 9, c.y - 7);
+                ctx.fillStyle = '#f8fafc'; ctx.fillText(pt.label, c.x + 8, c.y - 8);
+            }
+        });
+    }
+
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+    canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    canvas.addEventListener('mousemove', e => {
+        if (!dragging) return;
+        camYaw += (e.clientX - lastX) * 0.01;
+        camPitch = Math.max(-1.45, Math.min(1.45, camPitch + (e.clientY - lastY) * 0.01));
+        lastX = e.clientX; lastY = e.clientY; drawGeoScene();
+    });
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        camZoom = Math.max(0.35, Math.min(3.5, camZoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+        drawGeoScene();
+    }, { passive: false });
+    canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) { dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+        else if (e.touches.length === 2) {
+            dragging = false;
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        if (e.touches.length === 1 && dragging) {
+            camYaw += (e.touches[0].clientX - lastX) * 0.012;
+            camPitch = Math.max(-1.45, Math.min(1.45, camPitch + (e.touches[0].clientY - lastY) * 0.012));
+            lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; drawGeoScene();
+        } else if (e.touches.length === 2 && pinchDist > 0) {
+            const nd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            camZoom = Math.max(0.35, Math.min(3.5, camZoom * (nd / pinchDist)));
+            pinchDist = nd; drawGeoScene();
+        }
+    }, { passive: false });
+    window.addEventListener('resize', drawGeoScene);
+
+    function onScenarioChange() {
+        const sc = document.getElementById('scenario-select').value;
+        const container = document.getElementById('inputs-container');
+        container.innerHTML = '';
+
+        SCENARIO_INPUTS[sc].forEach(cfg => {
+            const div = document.createElement('div');
+            div.className = 'obj-card';
+            div.style.borderLeftColor = cfg.color;
+            div.innerHTML = `
+                <h4>${cfg.label}</h4>
+                <div class="xyz-grid">
+                    <div><span>x:</span><input type="number" id="inp_${cfg.id}_0" value="${cfg.def[0]}" step="any" oninput="calculate()"></div>
+                    <div><span>y:</span><input type="number" id="inp_${cfg.id}_1" value="${cfg.def[1]}" step="any" oninput="calculate()"></div>
+                    <div><span>z:</span><input type="number" id="inp_${cfg.id}_2" value="${cfg.def[2]}" step="any" oninput="calculate()"></div>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        const sel = document.getElementById('preset-select');
+        sel.innerHTML = '<option value="">-- Izberi primer --</option>';
+        const groups = {};
+        (PRESETS[sc] || []).forEach((p, idx) => {
+            if (!groups[p.group]) groups[p.group] = [];
+            groups[p.group].push({ ...p, idx });
+        });
+        Object.entries(groups).forEach(([gName, list]) => {
+            const og = document.createElement('optgroup'); og.label = gName;
+            list.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.idx; opt.textContent = item.name; og.appendChild(opt);
+            });
+            sel.appendChild(og);
+        });
+
+        if (PRESETS[sc] && PRESETS[sc].length > 0) {
+            sel.value = '0'; applyPreset();
+        } else { calculate(); }
+    }
+
+    const readObj = (id) => [0, 1, 2].map(k => parseFloat(document.getElementById(`inp_${id}_${k}`).value) || 0);
+    const writeObj = (id, vals) => [0, 1, 2].forEach(k => { const el = document.getElementById(`inp_${id}_${k}`); if (el) el.value = vals[k]; });
+
+    function applyPreset() {
+        const sc = document.getElementById('scenario-select').value;
+        const idx = document.getElementById('preset-select').value;
+        if (idx === '' || !PRESETS[sc][idx]) return;
+        const preset = PRESETS[sc][idx];
+        Object.entries(preset.data).forEach(([id, vals]) => writeObj(id, vals));
+
+        const ctxBox = document.getElementById('context-box');
+        if (preset.info) {
+            ctxBox.innerHTML = preset.info.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            ctxBox.style.display = 'block';
+        } else { ctxBox.style.display = 'none'; }
+        calculate();
+    }
+
+    function randomizeInputs() {
+        const sc = document.getElementById('scenario-select').value;
+        const rnd = () => Math.floor(Math.random() * 11) - 5;
+        SCENARIO_INPUTS[sc].forEach(cfg => {
+            let v; do { v = [rnd(), rnd(), rnd()]; } while (cfg.nonZero && vNorm(v) < 1e-6);
+            writeObj(cfg.id, v);
+        });
+        document.getElementById('preset-select').value = '';
+        document.getElementById('context-box').style.display = 'none';
+        calculate();
+    }
+
+    function infLineObj(P, dir, span, color, label, width = 3) {
+        const n = vNorm(dir);
+        const u = n > 1e-9 ? vMul(dir, 1 / n) : [1, 0, 0];
+        return { p1: vAdd(P, vMul(u, -span)), p2: vAdd(P, vMul(u, span)), color, label, width };
+    }
+
+    function calculate() {
+        const sc = document.getElementById('scenario-select').value;
+        const useFrac = document.getElementById('use-fractions').checked;
+        const steps = [];
+        let summaryLatex = '';
+        geoScene = { planes: [], tris: [], lines: [], points: [], focusPts: [[0,0,0]] };
+
+        try {
+            if (sc === 'colCopl') {
+                const A = readObj('A'), B = readObj('B'), C = readObj('C'), D = readObj('D');
+                const AB = vSub(B, A), AC = vSub(C, A), AD = vSub(D, A), normalABC = vCross(AB, AC);
+                steps.push({ desc: '1. Vektorja v ravnini Π in normala n = AB × AC (Primer 2.14):', latex: `\\vec{AB} = ${ptLatex(AB, useFrac)}, \\quad \\vec{AC} = ${ptLatex(AC, useFrac)}, \\quad \\vec{n} = \\vec{AB}\\times\\vec{AC} = ${ptLatex(normalABC, useFrac)}` });
+
+                if (vNorm(normalABC) < 1e-8) {
+                    summaryLatex = `\\text{Točke } A, B, C \\text{ so KOLINEARNE (ležijo na isti premici).}`;
+                    geoScene.lines.push(infLineObj(A, vNorm(AB) > 1e-8 ? AB : [1,0,0], 10, '#60a5fa', 'p'));
+                } else {
+                    const ic = interceptFormObj(A, normalABC, useFrac);
+                    const mixed = vDot(normalABC, AD);
+                    const isCoplanar = Math.abs(mixed) < 1e-8;
+                    steps.push({ desc: '2. Splošna in odsekovna enačba ravnine Π skozi A, B, C:', latex: `\\Pi: \\; ${planeEqLatex(A, normalABC, useFrac)}, \\qquad ${ic.tex}` });
+                    steps.push({ desc: '3. Preverjanje komplanarnosti 4. točke D z mešanim produktom (AB, AC, AD):', latex: `(\\vec{AB}, \\vec{AC}, \\vec{AD}) = ${numToLatex(mixed, useFrac)} \\quad \\Rightarrow \\quad V_{\\text{piramida}} = \\frac{1}{6}|${numToLatex(mixed, useFrac)}| = ${numToLatex(Math.abs(mixed)/6, useFrac)}` });
+
+                    summaryLatex = isCoplanar
+                        ? `\\Pi: ${planeEqLatex(A, normalABC, useFrac)} \\quad | \\quad A, B, C, D \\text{ so KOMPLANARNE } (V=0).`
+                        : `\\Pi: ${planeEqLatex(A, normalABC, useFrac)} \\quad | \\quad D \\notin \\Pi,\\; V_{\\text{piramida}} = ${numToLatex(Math.abs(mixed)/6, useFrac)}`;
+
+                    geoScene.planes.push({ center: vMul(vAdd(vAdd(A, B), C), 1/3), normal: normalABC, size: 6.5, fill: 'rgba(34, 197, 94, 0.22)', stroke: 'rgba(34, 197, 94, 0.45)' });
+                    [[A,B],[B,C],[C,A],[A,D],[B,D],[C,D]].forEach(([p1, p2]) => geoScene.lines.push({ p1, p2, color: '#94a3b8', dashed: true, width: 1.6 }));
+                }
+                geoScene.points.push({ p: A, label: 'A', color: '#ef4444' }, { p: B, label: 'B', color: '#3b82f6' }, { p: C, label: 'C', color: '#22c55e' }, { p: D, label: 'D', color: '#c084fc' });
+                geoScene.focusPts.push(A, B, C, D);
+            }
+
+            else if (sc === 'pointLine') {
+                const T = readObj('T'), P = readObj('P'), v = readObj('v');
+                if (vNorm(v) < 1e-9) throw new Error('Smerni vektor premice ne sme biti 0.');
+                const tProj = vDot(vSub(T, P), v) / vDot(v, v);
+                const Tproj = vAdd(P, vMul(v, tProj));
+                const crossProd = vCross(v, vSub(T, P));
+                const dist = vNorm(crossProd) / vNorm(v);
+
+                summaryLatex = `d(T_1, p) = \\frac{\\|\\vec{s}\\times\\vec{T_0 T_1}\\|}{\\|\\vec{s}\\|} = ${numToLatex(dist, false)}, \\qquad T'_1 = ${ptLatex(Tproj, useFrac)}`;
+                steps.push({
+                    desc: '1. Vse tri oblike enačbe premice p (Pravili 2.5 in 2.6, str. 29–31):',
+                    latex: `\\vec{r} = ${ptLatex(P, useFrac)} + t\\,${ptLatex(v, useFrac)}, \\qquad \\text{kanonična: } ${canonicalLineLatex(P, v, useFrac)}`
+                });
+                steps.push({
+                    desc: '2. Razdalja točke T₁ od premice p (Pravilo 2.7, str. 33):',
+                    latex: `\\vec{T_0 T_1} = ${ptLatex(vSub(T, P), useFrac)}, \\qquad \\vec{s}\\times\\vec{T_0 T_1} = ${ptLatex(crossProd, useFrac)}, \\qquad d(T_1, p) = \\frac{\\sqrt{${numToLatex(vDot(crossProd,crossProd), false)}}}{\\sqrt{${numToLatex(vDot(v,v), false)}}} \\approx ${dist.toFixed(4)}`
+                });
+
+                geoScene.lines.push(infLineObj(P, v, 10, '#3b82f6', 'p'), { p1: T, p2: Tproj, color: '#facc15', dashed: true, width: 3, label: 'd' });
+                geoScene.points.push({ p: P, label: 'T₀', color: '#3b82f6' }, { p: T, label: 'T₁', color: '#ef4444', size: 6.5 }, { p: Tproj, label: "T'₁", color: '#facc15', size: 6.5 });
+                geoScene.focusPts.push(T, P, Tproj);
+            }
+
+            else if (sc === 'pointPlane') {
+                const T = readObj('T'), P = readObj('P'), n = readObj('n'), nLen = vNorm(n);
+                if (nLen < 1e-9) throw new Error('Normala ravnine ne sme biti 0.');
+                const Dcoef = -vDot(n, P);
+                const numAbs = Math.abs(vDot(n, T) + Dcoef);
+                const dist = numAbs / nLen;
+                const Tproj = vAdd(T, vMul(n, -(vDot(n, T) + Dcoef) / (nLen * nLen)));
+
+                const slopeDeg = Math.acos(Math.min(1, Math.abs(n[2]) / nLen)) * 180 / Math.PI;
+                const slopePct = slopeDeg > 89.9 ? '\\infty' : (Math.tan(slopeDeg * Math.PI / 180) * 100).toFixed(1) + '\\%';
+                const ic = interceptFormObj(P, n, useFrac);
+
+                summaryLatex = `\\Pi: ${planeEqLatex(P, n, useFrac)}, \\quad d(T, \\Pi) = ${numToLatex(dist, useFrac)} \\approx ${dist.toFixed(3)}, \\quad \\text{naklon} = ${slopeDeg.toFixed(1)}^\\circ \\;(${slopePct})`;
+                steps.push({ desc: '1. Splošna in odsekovna oblika ravnine Π (Pravili 2.9 in 2.10, str. 35–37):', latex: `\\Pi: \\; ${planeEqLatex(P, n, useFrac)} \\qquad \\Longrightarrow \\qquad ${ic.tex}` });
+                steps.push({ desc: '2. Razdalja točke T do ravnine Π (Pravilo 2.11, str. 37) in naklon glede na tla (z = 0):', latex: `d(T, \\Pi) = \\frac{|Ax_0 + By_0 + Cz_0 + D|}{\\sqrt{A^2+B^2+C^2}} = \\frac{${numToLatex(numAbs, useFrac)}}{${numToLatex(nLen, false)}} = ${numToLatex(dist, useFrac)}, \\qquad \\varphi_{\\text{tla}} = ${slopeDeg.toFixed(2)}^\\circ` });
+
+                geoScene.planes.push({ center: Tproj, normal: n, size: 6.5, fill: 'rgba(34, 197, 94, 0.22)', stroke: 'rgba(34, 197, 94, 0.45)' });
+                // Če obstaja odsekovna oblika z zmernimi odseki, vriši oranžni odsekovni trikotnik na oseh (kot na sliki str. 37!)
+                if (ic.exists && Math.max(Math.abs(ic.m), Math.abs(ic.n), Math.abs(ic.p)) <= 16) {
+                    const Pm = [ic.m, 0, 0], Pn = [0, ic.n, 0], Pp = [0, 0, ic.p];
+                    geoScene.tris.push({ pts: [Pm, Pn, Pp], fill: 'rgba(251, 146, 60, 0.34)', stroke: '#fb923c' });
+                    geoScene.points.push({ p: Pm, label: `m=${Number(ic.m.toFixed(1))}`, color: '#fb923c' }, { p: Pn, label: `n=${Number(ic.n.toFixed(1))}`, color: '#fb923c' }, { p: Pp, label: `p=${Number(ic.p.toFixed(1))}`, color: '#fb923c' });
+                    geoScene.focusPts.push(Pm, Pn, Pp);
+                }
+                geoScene.lines.push({ p1: T, p2: Tproj, color: '#facc15', dashed: true, width: 3, label: 'd' });
+                geoScene.points.push({ p: T, label: 'T', color: '#ef4444', size: 6.5 }, { p: Tproj, label: "T'", color: '#facc15', size: 6 });
+                geoScene.focusPts.push(T, P, Tproj);
+            }
+
+            else if (sc === 'lineLine') {
+                const P1 = readObj('P1'), v1 = readObj('v1'), P2 = readObj('P2'), v2 = readObj('v2');
+                if (vNorm(v1) < 1e-9 || vNorm(v2) < 1e-9) throw new Error('Smerni vektor ne sme biti 0.');
+                const c = vCross(v1, v2), cNorm = vNorm(c), w = vSub(P2, P1);
+                const angDeg = (Math.acos(Math.min(1, Math.abs(vDot(v1, v2)) / (vNorm(v1) * vNorm(v2)))) * 180 / Math.PI).toFixed(2);
+
+                geoScene.lines.push(infLineObj(P1, v1, 11, '#ef4444', 'p₁'), infLineObj(P2, v2, 11, '#3b82f6', 'p₂'));
+                geoScene.points.push({ p: P1, label: 'r₁', color: '#ef4444' }, { p: P2, label: 'r₂', color: '#3b82f6' });
+                geoScene.focusPts.push(P1, P2);
+
+                if (cNorm < 1e-8) {
+                    const dist = vNorm(vCross(w, v1)) / vNorm(v1);
+                    if (dist < 1e-8) {
+                        summaryLatex = `\\text{Premici } p_1 \\text{ in } p_2 \\text{ sta IDENTIČNI } (d = 0).`;
+                    } else {
+                        const Q1 = vAdd(P1, vMul(v1, vDot(w, v1) / vDot(v1, v1)));
+                        summaryLatex = `\\text{Premici sta VZPOREDNI, razdalja } d(p_1, p_2) = ${numToLatex(dist, false)}`;
+                        geoScene.lines.push({ p1: Q1, p2: P2, color: '#facc15', dashed: true, width: 3, label: 'd' });
+                    }
+                } else {
+                    const mixed = vDot(w, c), dist = Math.abs(mixed) / cNorm;
+                    const a = vDot(v1, v1), b = vDot(v1, v2), e = vDot(v2, v2), denom = a * e - b * b;
+                    const r1 = vDot(v1, w), r2 = vDot(v2, w);
+                    const N1 = vAdd(P1, vMul(v1, (e * r1 - b * r2) / denom));
+                    const N2 = vAdd(P2, vMul(v2, (b * r1 - a * r2) / denom));
+
+                    steps.push({
+                        desc: '1. Povezovalni vektor r₂ − r₁, vektorski produkt smeri s₁ × s₂ in mešani produkt (Pravilo 2.8, str. 33):',
+                        latex: `\\vec{r}_2 - \\vec{r}_1 = ${ptLatex(w, useFrac)}, \\qquad \\vec{s}_1\\times\\vec{s}_2 = ${ptLatex(c, useFrac)}, \\qquad (\\vec{r}_2 - \\vec{r}_1, \\vec{s}_1, \\vec{s}_2) = ${numToLatex(mixed, useFrac)}`
+                    });
+
+                    if (dist < 1e-7) {
+                        summaryLatex = `\\text{Premici se SEKATA v točki } P = ${ptLatex(N1, useFrac)} \\text{ pod kotom } \\varphi = ${angDeg}^\\circ.`;
+                        geoScene.points.push({ p: N1, label: 'P', color: '#facc15', size: 7.5 });
+                        geoScene.focusPts.push(N1);
+                    } else {
+                        summaryLatex = `\\text{Premici sta MIMOBEŽNICI: } d = \\frac{|(\\vec{r}_2-\\vec{r}_1,\\vec{s}_1,\\vec{s}_2)|}{\\|\\vec{s}_1\\times\\vec{s}_2\\|} = \\frac{${numToLatex(Math.abs(mixed), useFrac)}}{\\sqrt{${numToLatex(vDot(c,c), false)}}} \\approx ${dist.toFixed(4)}`;
+                        steps.push({ desc: '2. Krajišči skupne pravokotnice N₁ ∈ p₁ in N₂ ∈ p₂ (najmanjši odmik med cevema):', latex: `N_1 = ${ptLatex(N1, useFrac)}, \\qquad N_2 = ${ptLatex(N2, useFrac)}` });
+                        geoScene.lines.push({ p1: N1, p2: N2, color: '#facc15', dashed: true, width: 3.5, label: 'd' });
+                        geoScene.points.push({ p: N1, label: 'N₁', color: '#facc15', size: 6.5 }, { p: N2, label: 'N₂', color: '#facc15', size: 6.5 });
+                        geoScene.focusPts.push(N1, N2);
+                    }
+                }
+            }
+
+            else if (sc === 'linePlane') {
+                const A = readObj('A'), v = readObj('v'), B = readObj('B'), n = readObj('n'), sn = vDot(v, n);
+                if (vNorm(v) < 1e-9 || vNorm(n) < 1e-9) throw new Error('Smerni in normalni vektor ne smeta biti 0.');
+                geoScene.lines.push(infLineObj(A, v, 11, '#3b82f6', 'p'));
+                steps.push({ desc: '1. Enačba ravnine Π in skalarni produkt s · n:', latex: `\\Pi: \\; ${planeEqLatex(B, n, useFrac)}, \\qquad \\vec{s}\\cdot\\vec{n} = ${numToLatex(sn, useFrac)}` });
+
+                if (Math.abs(sn) < 1e-8) {
+                    const dist = Math.abs(vDot(vSub(A, B), n)) / vNorm(n);
+                    geoScene.planes.push({ center: B, normal: n, size: 6.5, fill: 'rgba(34, 197, 94, 0.24)', stroke: 'rgba(34, 197, 94, 0.5)' });
+                    summaryLatex = dist < 1e-8 ? `\\text{Premica v celoti LEŽI V RAVNINI } \\Pi \\;(\\alpha = 0^\\circ).` : `\\text{Premica je VZPOREDNA ravnini } \\Pi, \\; d = ${numToLatex(dist, false)}`;
+                    geoScene.focusPts.push(A, B);
+                } else {
+                    const t = -vDot(vSub(A, B), n) / sn, Ppt = vAdd(A, vMul(v, t));
+                    const sinAlpha = Math.min(1, Math.abs(sn) / (vNorm(v) * vNorm(n)));
+                    const alphaDeg = (Math.asin(sinAlpha) * 180 / Math.PI).toFixed(2);
+
+                    summaryLatex = `\\text{Točka preboja } P = ${ptLatex(Ppt, useFrac)} \\;\\big(t = ${numToLatex(t, useFrac)}\\big), \\qquad \\text{kot z ravnino } \\alpha = ${alphaDeg}^\\circ`;
+                    steps.push({
+                        desc: '2. Vstavitev parametrične oblike premice v enačbo ravnine Π in kot α s sinusom (Pravilo 2.13, str. 40):',
+                        latex: `t = ${numToLatex(t, useFrac)} \\Rightarrow P${ptLatex(Ppt, useFrac)}, \\qquad \\sin\\alpha = \\frac{|\\vec{s}\\cdot\\vec{n}|}{\\|\\vec{s}\\|\\cdot\\|\\vec{n}\\|} = ${sinAlpha.toFixed(4)} \\Rightarrow \\alpha = ${alphaDeg}^\\circ`
+                    });
+                    geoScene.planes.push({ center: Ppt, normal: n, size: 6.5, fill: 'rgba(34, 197, 94, 0.24)', stroke: 'rgba(34, 197, 94, 0.5)' });
+                    geoScene.points.push({ p: A, label: 'T₀', color: '#3b82f6' }, { p: Ppt, label: 'P (preboj)', color: '#facc15', size: 7.5 });
+                    geoScene.focusPts.push(A, Ppt);
+                }
+            }
+
+            else if (sc === 'twoPlanes') {
+                const P1 = readObj('P1'), n1 = readObj('n1'), P2 = readObj('P2'), n2 = readObj('n2'), sRaw = vCross(n1, n2);
+                if (vNorm(n1) < 1e-9 || vNorm(n2) < 1e-9) throw new Error('Normali ravnin ne smeta biti 0.');
+                const cosPhi = Math.min(1, Math.abs(vDot(n1, n2)) / (vNorm(n1) * vNorm(n2)));
+                const phiDeg = (Math.acos(cosPhi) * 180 / Math.PI).toFixed(2);
+                steps.push({ desc: '1. Splošni enačbi ravnin Π₁ in Π₂:', latex: `\\Pi_1: \\; ${planeEqLatex(P1, n1, useFrac)}, \\qquad \\Pi_2: \\; ${planeEqLatex(P2, n2, useFrac)}` });
+
+                if (vNorm(sRaw) < 1e-8) {
+                    const dist = Math.abs(vDot(vSub(P2, P1), n1)) / vNorm(n1);
+                    geoScene.planes.push(
+                        { center: P1, normal: n1, size: 6.5, fill: 'rgba(239, 68, 68, 0.22)', stroke: 'rgba(239, 68, 68, 0.5)' },
+                        { center: P2, normal: n2, size: 6.5, fill: 'rgba(59, 130, 246, 0.22)', stroke: 'rgba(59, 130, 246, 0.5)' }
+                    );
+                    summaryLatex = dist < 1e-8 ? `\\text{Ravnini } \\Pi_1 \\text{ in } \\Pi_2 \\text{ sta IDENTIČNI.}` : `\\text{Ravnini sta VZPOREDNI na razdalji } d = ${numToLatex(dist, false)}`;
+                    geoScene.focusPts.push(P1, P2);
+                } else {
+                    const d1 = vDot(n1, P1), d2 = vDot(n2, P2), a11 = vDot(n1, n1), a12 = vDot(n1, n2), a22 = vDot(n2, n2), detG = a11 * a22 - a12 * a12;
+                    const T0 = vAdd(vMul(n1, (d1 * a22 - d2 * a12) / detG), vMul(n2, (a11 * d2 - a12 * d1) / detG));
+
+                    // Krajšanje smernega vektorja slemena za lepši inženirski zapis (kot pri (0, -24, 0) -> (0, 1, 0) v Primeru 2.7)
+                    let sClean = [...sRaw];
+                    if (sClean.every(c => Math.abs(c - Math.round(c)) < 1e-8)) {
+                        const gcd = (x, y) => y === 0 ? x : gcd(y, x % y);
+                        const g = sClean.map(c => Math.abs(Math.round(c))).reduce((acc, v) => gcd(acc, v), 0);
+                        if (g > 1) sClean = sClean.map(c => Math.round(c) / g);
+                        const firstNonZero = sClean.find(c => c !== 0);
+                        if (firstNonZero < 0) sClean = sClean.map(c => -c);
+                    }
+
+                    summaryLatex = `\\text{Kot } \\varphi = ${phiDeg}^\\circ, \\qquad \\text{presečnica (sleme): } \\vec{r} = ${ptLatex(T0, useFrac)} + t\\,${ptLatex(sClean, useFrac)}`;
+                    steps.push({
+                        desc: '2. Kot med ravninama φ (Pravilo 2.12, str. 38) in smerni vektor slemena s = n₁ × n₂ (Inž. primer 2.7):',
+                        latex: `\\cos\\varphi = \\frac{|\\vec{n}_1\\cdot\\vec{n}_2|}{\\|\\vec{n}_1\\|\\cdot\\|\\vec{n}_2\\|} = ${cosPhi.toFixed(4)} \\Rightarrow \\varphi = ${phiDeg}^\\circ, \\qquad \\vec{n}_1\\times\\vec{n}_2 = ${ptLatex(sRaw, useFrac)} \\;\\parallel\\; ${ptLatex(sClean, useFrac)}`
+                    });
+                    geoScene.planes.push(
+                        { center: T0, normal: n1, size: 6.5, fill: 'rgba(239, 68, 68, 0.24)', stroke: 'rgba(239, 68, 68, 0.45)' },
+                        { center: T0, normal: n2, size: 6.5, fill: 'rgba(59, 130, 246, 0.24)', stroke: 'rgba(59, 130, 246, 0.45)' }
+                    );
+                    geoScene.lines.push(infLineObj(T0, sClean, 9.5, '#facc15', 'sleme (presečnica)', 4));
+                    geoScene.points.push({ p: T0, label: 'T', color: '#facc15', size: 6.5 });
+                    geoScene.focusPts.push(T0);
+                }
+            }
+
+            document.getElementById('result-box').style.display = 'block';
+            renderLatex('result-latex', summaryLatex, true);
+
+            const stepsList = document.getElementById('steps-list');
+            stepsList.innerHTML = '';
+            document.getElementById('steps-box').style.display = steps.length ? 'block' : 'none';
+            steps.forEach(st => {
+                const div = document.createElement('div'); div.className = 'step-item';
+                div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+                stepsList.appendChild(div);
+                renderLatex(div.querySelector('.step-math'), st.latex, true);
+            });
+
+            drawGeoScene();
+        } catch (err) {
+            document.getElementById('result-box').style.display = 'block';
+            document.getElementById('result-latex').innerHTML = `<span style="color:#b91c1c; font-weight:600;">Opozorilo: ${err.message}</span>`;
+        }
+    }
+
+    function generateShareQr() {
+        if (typeof showQrForParams !== 'function') return;
+        const sc = document.getElementById('scenario-select').value, payload = {};
+        SCENARIO_INPUTS[sc].forEach(cfg => { payload[cfg.id] = readObj(cfg.id); });
+        showQrForParams({ sc, data: JSON.stringify(payload), frac: document.getElementById('use-fractions').checked ? '1' : '0' });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const params = getQueryParams();
+        if (params.sc && SCENARIO_INPUTS[params.sc]) {
+            document.getElementById('scenario-select').value = params.sc;
+            onScenarioChange();
+            if (params.frac !== undefined) document.getElementById('use-fractions').checked = params.frac === '1';
+            if (params.data) {
+                try {
+                    const parsed = JSON.parse(params.data);
+                    Object.entries(parsed).forEach(([id, vals]) => writeObj(id, vals));
+                    document.getElementById('preset-select').value = '';
+                    document.getElementById('context-box').style.display = 'none';
+                    calculate();
+                } catch (e) {}
+            }
+        } else {
+            document.getElementById('scenario-select').value = 'twoPlanes';
+            onScenarioChange();
+        }
+    });
+</script>
+</body>
+</html>

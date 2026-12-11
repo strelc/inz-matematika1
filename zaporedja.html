@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zaporedja in funkcije po odsekih – VSŠ Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .sub-tabs {
+            display: flex; gap: 8px; flex-wrap: wrap;
+            border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin: 18px 0;
+        }
+        .sub-tab {
+            padding: 10px 18px; border-radius: 8px; border: 1px solid #cbd5e1;
+            background: #f8fafc; font-weight: 600; cursor: pointer; color: #1e293b; transition: 0.15s;
+        }
+        .sub-tab:hover { background: #e2e8f0; }
+        .sub-tab.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+        .tab-section { display: none; }
+        .tab-section.active { display: block; }
+
+        .eps-bar {
+            display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+            background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+            padding: 12px 16px; margin-bottom: 16px;
+        }
+        .eps-bar input[type="range"] { flex: 1; min-width: 160px; accent-color: #2563eb; cursor: pointer; }
+        .eps-badge {
+            background: #1e3a8a; color: white; padding: 5px 12px;
+            border-radius: 6px; font-family: 'Consolas', monospace; font-weight: 700;
+        }
+
+        .canvas-box {
+            width: 100%; height: 460px; border: 1px solid #cbd5e1;
+            border-radius: 10px; margin-top: 16px; position: relative; overflow: hidden;
+            background: #ffffff;
+        }
+        .plot-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+        .canvas-btn-reset {
+            position: absolute; top: 10px; right: 10px;
+            background: rgba(15, 23, 42, 0.75); color: #ffffff;
+            border: 1px solid rgba(255,255,255,0.25); border-radius: 6px;
+            padding: 5px 11px; font-size: 0.8rem; cursor: pointer; z-index: 5;
+        }
+        .canvas-btn-reset:hover { background: rgba(15, 23, 42, 0.92); }
+        .plot-hint { font-size: 0.84rem; color: #64748b; text-align: center; margin-top: 6px; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .stat-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 10px 14px;
+        }
+        .stat-card small { color: #64748b; font-weight: 600; display: block; font-size: 0.78rem; text-transform: uppercase; }
+        .stat-card strong { font-size: 1.05rem; color: #0f172a; font-family: 'Consolas', monospace; }
+
+        .pw-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            background: #f8fafc;
+            padding: 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .pw-row {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            background: white; padding: 10px 12px; border-radius: 6px; border: 1px solid #e2e8f0;
+        }
+        .pw-tag {
+            font-weight: 700; font-size: 0.85rem; padding: 3px 9px; border-radius: 4px; color: white;
+        }
+
+        .seq-table {
+            width: 100%; border-collapse: collapse; margin-top: 14px;
+            font-family: 'Consolas', monospace; font-size: 0.88rem;
+        }
+        .seq-table th, .seq-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; }
+        .seq-table th { background: #f1f5f9; }
+        .in-eps { background: #dcfce7; color: #166534; font-weight: 700; }
+        .out-eps { background: #fee2e2; color: #991b1b; }
+
+        @media (max-width: 768px) { .canvas-box { height: 380px; } }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Zaporedja, ε-okolica limite in funkcije po odsekih</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <div class="sub-tabs">
+            <button class="sub-tab active" data-tab="seq" onclick="switchTab('seq')">1. Zaporedja: inf / sup, stekališča in ε-pas</button>
+            <button class="sub-tab" data-tab="pw" onclick="switchTab('pw')">2. Funkcije po odsekih: Zveznost, skoki in graf</button>
+        </div>
+
+        <div id="context-box" class="eng-context"></div>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 1: ZAPOREDJA IN EPSILON-OKOLICA                         -->
+        <!-- =============================================================== -->
+        <section id="sec-seq" class="tab-section active">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 220px;">
+                    <label>Splošni člen zaporedja a_n (spremenljivka n):</label>
+                    <input type="text" id="seq-expr" value="(2*n - 1) / (n + 1)">
+                </div>
+                <div class="field">
+                    <label>Število prikazanih členov:</label>
+                    <input type="number" id="seq-nmax" value="25" min="6" max="120" style="width:90px;" onchange="analyzeSequence()">
+                </div>
+                <div class="field" style="flex: 1.8; min-width: 230px;">
+                    <label>Primeri iz skripte (Poglavje 4.1) in gradbeništva:</label>
+                    <select id="preset-seq" onchange="loadSeqPreset()"></select>
+                </div>
+                <button class="btn btn-success" onclick="analyzeSequence()">Analiziraj</button>
+            </div>
+
+            <!-- Interaktivni drsnik za epsilon okolico -->
+            <div class="eps-bar">
+                <div style="font-weight:600; color:#1e3a8a;">Širina ε-okolice okoli limite L:</div>
+                <input type="range" id="eps-slider" min="0.01" max="1.00" step="0.01" value="0.20" oninput="onEpsSlider()">
+                <input type="number" id="eps-input" value="0.20" min="0.0001" max="5" step="0.01" style="width:88px; font-family:monospace; font-weight:700;" onchange="onEpsInput()">
+                <div id="eps-N-badge" class="eps-badge">N = ?</div>
+            </div>
+
+            <div class="stats-grid" id="seq-stats"></div>
+
+            <div class="canvas-box">
+                <canvas id="canvas-seq" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-hint">
+                Modri pas prikazuje ε-okolico (L − ε, L + ε). Zelene točke ležijo znotraj ε-pasu, rdeče zunaj njega. Premaknite miško nad graf za odčitek člena a_n.
+            </div>
+
+            <div id="res-seq" class="result-panel" style="display:none;"></div>
+
+            <div style="overflow-x:auto; margin-top:14px;">
+                <table class="seq-table" id="seq-table"></table>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 2: FUNKCIJE PO ODSEKIH IN ZVEZNOST                      -->
+        <!-- =============================================================== -->
+        <section id="sec-pw" class="tab-section">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 250px;">
+                    <label>Primeri iz skripte (Poglavje 4.2) in mehanike konstrukcij:</label>
+                    <select id="preset-pw" onchange="loadPwPreset()"></select>
+                </div>
+                <div class="field">
+                    <label>Mejna točka c₁:</label>
+                    <input type="number" id="pw-c1" value="0" step="0.5" style="width:85px;" onchange="syncPwLabels(); analyzePiecewise();">
+                </div>
+                <div class="field">
+                    <label>Mejna točka c₂:</label>
+                    <input type="number" id="pw-c2" value="2" step="0.5" style="width:85px;" onchange="syncPwLabels(); analyzePiecewise();">
+                </div>
+                <div class="field">
+                    <label>Izračunaj f(x₀) za x₀ =</label>
+                    <input type="number" id="pw-x0" value="0" step="0.5" style="width:85px;" oninput="analyzePiecewise()">
+                </div>
+                <button class="btn btn-success" onclick="analyzePiecewise()">Nariši in preveri zveznost</button>
+            </div>
+
+            <div class="pw-grid">
+                <div class="pw-row">
+                    <span class="pw-tag" style="background:#dc2626;">1. odsek (levo)</span>
+                    <span style="font-weight:600;">f₁(x) =</span>
+                    <input type="text" id="pw-f1" value="x + 1" style="flex:1; min-width:150px; font-family:monospace;">
+                    <span>za</span>
+                    <select id="pw-inc1" onchange="onBoundaryRuleChange('c1')" style="font-family:monospace; font-weight:600;">
+                        <option value="lt" selected>x &lt; c₁</option>
+                        <option value="le">x ≤ c₁</option>
+                    </select>
+                    <span id="lbl-c1-a" style="color:#64748b; font-family:monospace;">(c₁ = 0)</span>
+                </div>
+
+                <div class="pw-row">
+                    <span class="pw-tag" style="background:#2563eb;">2. odsek (sredina)</span>
+                    <span style="font-weight:600;">f₂(x) =</span>
+                    <input type="text" id="pw-f2" value="x^2 - 2*x" style="flex:1; min-width:150px; font-family:monospace;">
+                    <span>za</span>
+                    <span id="lbl-mid-cond" style="font-family:monospace; font-weight:700; color:#1e3a8a;">0 ≤ x ≤ 2</span>
+                </div>
+
+                <div class="pw-row">
+                    <span class="pw-tag" style="background:#16a34a;">3. odsek (desno)</span>
+                    <span style="font-weight:600;">f₃(x) =</span>
+                    <input type="text" id="pw-f3" value="log(x - 1, 2)" style="flex:1; min-width:150px; font-family:monospace;">
+                    <span>za</span>
+                    <select id="pw-inc3" onchange="onBoundaryRuleChange('c2')" style="font-family:monospace; font-weight:600;">
+                        <option value="gt" selected>x &gt; c₂</option>
+                        <option value="ge">x ≥ c₂</option>
+                    </select>
+                    <span id="lbl-c2-b" style="color:#64748b; font-family:monospace;">(c₂ = 2)</span>
+                </div>
+            </div>
+
+            <div class="canvas-box">
+                <canvas id="canvas-pw" class="plot-canvas"></canvas>
+                <button class="canvas-btn-reset" onclick="resetPwView()">Ponastavi pogled</button>
+            </div>
+            <div class="plot-hint">
+                Poln krogec (●) označuje dejansko vrednost funkcije na stiku, prazen krogec (○) pa limito odseka z odprtim robom. Levi klik + premik: pomik | Kolesce: povečava.
+            </div>
+
+            <div id="res-pw" class="result-panel" style="display:none;"></div>
+            <div id="steps-pw" class="steps-panel" style="display:none;"></div>
+        </section>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    if (typeof window.initPortal === 'function') initPortal('zaporedja');
+
+    let activeTab = 'seq';
+
+    // --- PREDNASTAVLJENI PRIMERI IZ SKRIPTE ---
+    const SEQ_PRESETS = [
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Primer 4.1: Naraščajoče zaporedje (2n − 1)/(n + 1)',
+            expr: '(2*n - 1) / (n + 1)', nmax: 25, eps: 0.25,
+            info: '<strong>Primer 4.1 iz skripte (str. 82):</strong> Zaporedje strogo narašča od $a_1 = 0.5$ proti limiti $L = 2$. Velja $\\min = \\inf = 0.5$ in $\\sup = 2$, medtem ko maksimum ne obstaja, saj vrednosti $2$ nikoli ne doseže.'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Primer 4.2: Padajoče zaporedje (n + 4)/(2n)',
+            expr: '(n + 4) / (2*n)', nmax: 25, eps: 0.20,
+            info: '<strong>Primer 4.2 iz skripte (str. 83):</strong> Zaporedje strogo pada od prvega člena $b_1 = 2.5$ proti limiti $L = 0.5$. Zato je $\\max = \\sup = 2.5$ in $\\inf = 0.5$ (minimum ne obstaja).'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Primer 4.3: Alternirajoče zaporedje (-1)^n / n',
+            expr: '((-1)^n) / n', nmax: 25, eps: 0.15,
+            info: '<strong>Primer 4.3 iz skripte (str. 83–84):</strong> Zaradi menjavanja predznaka zaporedje ni monotono, vendar nihanje pojenja proti $L = 0$. Skrajni vrednosti doseže na začetku: $\\min = \\inf = -1$ (pri $n=1$) in $\\max = \\sup = 0.5$ (pri $n=2$).'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Slika str. 85 (levo): Eno stekališče 2 + 2*(-1)^n / n',
+            expr: '2 + 2 * ((-1)^n) / n', nmax: 24, eps: 0.45,
+            info: '<strong>Vizualna primerjava iz skripte (str. 85):</strong> Pri $\\varepsilon = 0.45$ se od indeksa $N = 5$ naprej vsi členi ujamejo v modri $\\varepsilon$-pas okoli limite $L = 2$. Premaknite drsnik za $\\varepsilon$ in opazujte, kako se spreminja indeks $N$!'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Slika str. 85 (desno): Dve stekališči (-1)^n * (1 + 1/n)',
+            expr: '((-1)^n) * (1 + 1/n)', nmax: 26, eps: 0.25,
+            info: '<strong>Dve stekališči – brez limite (str. 85):</strong> Sodi členi konvergirajo k $S_1 = 1$, lihi pa k $S_2 = -1$. Ker se zaporedje ne umiri pri eni sami vrednosti, <em>nima limite</em> (divergira).'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.1)',
+            name: 'Primer 4.5: Iskanje člena v ε-okolici (n^2 + 1)/n^2',
+            expr: '(n^2 + 1) / (n^2)', nmax: 20, eps: 0.01,
+            info: '<strong>Primer 4.5 iz skripte (str. 86):</strong> Pri predpisani natančnosti $\\varepsilon = 0.01 = \\frac{1}{100}$ neenačba $|a_n - 1| < 0.01$ da pogoj $n > 10$, torej so v pasu vsi členi od $N = 11$ naprej.'
+        },
+        {
+            group: 'Gradbeništvo (VSŠ Kranj)',
+            name: 'Konsolidacija temeljnih tal: Posedek s_n = 12*(1 - 0.82^n) [cm]',
+            expr: '12 * (1 - 0.82^n)', nmax: 30, eps: 0.50,
+            info: '<strong>Gradbeni kontekst (Posedanje nasipa skozi mesece $n$):</strong> Posedek glinenih tal po $n$ mesecih narašča proti končnemu posedku $L = 12\\text{ cm}$. Z drsnikom $\\varepsilon = 0.5\\text{ cm}$ takoj odčitamo, po katerem mesecu $N$ bo preostali posedek manjši od $5\\text{ mm}$ (kdaj lahko položimo zaključni tlak).'
+        },
+        {
+            group: 'Gradbeništvo (VSŠ Kranj)',
+            name: 'Eulerjeva limita: Obrestovanje / zvezna rast (1 + 1/n)^n',
+            expr: '(1 + 1/n)^n', nmax: 40, eps: 0.10,
+            info: '<strong>Primer 4.4 (3) iz skripte:</strong> Zaporedje narašča in je navzgor omejeno s številom $e \\approx 2.71828$.'
+        }
+    ];
+
+    const PW_PRESETS = [
+        {
+            group: 'Primeri iz skripte (Poglavje 4.2)',
+            name: 'Primer 4.7 (str. 91): Skok v x = 0 in zvezen stik v x = 2',
+            c1: 0, c2: 2, inc1: 'lt', inc3: 'gt',
+            f1: 'x + 1', f2: 'x^2 - 2*x', f3: 'log(x - 1, 2)', x0: 0,
+            info: '<strong>Primer 4.7 iz skripte (str. 91):</strong> V točki $x = 0$ ima funkcija <em>neodpravljivo prekinitev (skok)</em>, saj je leva limita $1$, vrednost $f(0)$ in desna limita pa $0$. V točki $x = 2$ pa se parabola in logaritem gladko (zvezno) stikata pri vrednosti $y = 0$.'
+        },
+        {
+            group: 'Primeri iz skripte (Poglavje 4.2)',
+            name: 'Vaja 5a (str. 95): Pol v x = −1 in zvezen prehod v x = 0',
+            c1: -1, c2: 0, inc1: 'le', inc3: 'ge',
+            f1: '2^(x + 1)', f2: 'x / (x + 1)', f3: '-x^2 + 2*x', x0: -0.5,
+            info: '<strong>Vaja 5a iz skripte (str. 95–96):</strong> Pri $x = -1$ je vrednost z leve določena ($f(-1)=1$), z desne pa ima ulomek $\\frac{x}{x+1}$ navpično asimptoto ($+\\infty$), zato je v $x=-1$ nezvezna. Pri $x = 0$ pa sta obe enostranski limiti enaki $0$, zato je tam zvezna!'
+        },
+        {
+            group: 'Gradbeništvo (VSŠ Kranj)',
+            name: 'Statika nosilca: Prečna sila V(x) s skokom pod točkovnimi silami',
+            c1: 2, c2: 5, inc1: 'lt', inc3: 'gt',
+            f1: '18', f2: '6', f3: '-14', x0: 2,
+            info: '<strong>Gradbeni kontekst (Diagram prečnih sil $V(x)$):</strong> Na prostoležečem nosilcu dolžine $7\\text{ m}$ delujeta posamezni sili $F_1 = 12\\text{ kN}$ pri $x = 2\\text{ m}$ in $F_2 = 20\\text{ kN}$ pri $x = 5\\text{ m}$. Vsaka točkovna sila povzroči <em>nezveznost (skok)</em> v diagramu prečne sile!'
+        },
+        {
+            group: 'Gradbeništvo (VSŠ Kranj)',
+            name: 'Statika nosilca: Upogibni moment M(x) (zvezen, a z lomom tangente)',
+            c1: 2, c2: 5, inc1: 'lt', inc3: 'gt',
+            f1: '18*x', f2: '6*x + 24', f3: '-14*x + 124', x0: 5,
+            info: '<strong>Gradbeni kontekst (Diagram upogibnega momenta $M(x)$):</strong> Integracija zgornje prečne sile da po odsekih linearno funkcijo momenta. Funkcija $M(x)$ je v $x=2$ in $x=5$ <em>zvezna</em> (brez skoka), ni pa tam odvedljiva (ima oster vrh, kjer nastopi maksimalni moment $66\\text{ kNm}$).'
+        },
+        {
+            group: 'Gradbeništvo (VSŠ Kranj)',
+            name: 'Prometnice: Prehod iz klanca v vertikalno zaokrožitev (parabolo)',
+            c1: 0, c2: 4, inc1: 'lt', inc3: 'gt',
+            f1: '0.5*x', f2: '0.5*x - 0.1*x^2', f3: '0.4 - 0.3*(x - 4)', x0: 2,
+            info: '<strong>Gradbeni kontekst (Vertikalni element osi ceste):</strong> Premica vzpona ($50\\%$ v pomanjšanem merilu) pri $x=0$ zvezno in gladko preide v temensko parabolo ter pri $x=4$ v klanec spusta.'
+        }
+    ];
+
+    // =========================================================================
+    // ZAVIHEK 1: LOGIKA IN IZRIS ZAPOREDIJ
+    // =========================================================================
+    let seqState = {
+        terms: [], nMax: 25, hasLimit: false, L: null, s1: null, s2: null,
+        firstN: null, eps: 0.2, infVal: 0, supVal: 0, hoverIdx: null
+    };
+
+    function populateDropdown(selId, arr) {
+        const sel = document.getElementById(selId);
+        sel.innerHTML = '<option value="">-- Izberi primer --</option>';
+        const groups = {};
+        arr.forEach((p, idx) => {
+            if (!groups[p.group]) groups[p.group] = [];
+            groups[p.group].push({ ...p, idx });
+        });
+        Object.entries(groups).forEach(([gName, list]) => {
+            const og = document.createElement('optgroup');
+            og.label = gName;
+            list.forEach(it => {
+                const opt = document.createElement('option');
+                opt.value = it.idx;
+                opt.textContent = it.name;
+                og.appendChild(opt);
+            });
+            sel.appendChild(og);
+        });
+    }
+
+    function setContext(html) {
+        const box = document.getElementById('context-box');
+        if (html) {
+            box.innerHTML = html.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+        }
+    }
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        document.getElementById(`sec-${tab}`).classList.add('active');
+        if (tab === 'seq') analyzeSequence();
+        else analyzePiecewise();
+    }
+
+    function loadSeqPreset() {
+        const idx = document.getElementById('preset-seq').value;
+        if (idx === '' || !SEQ_PRESETS[idx]) return;
+        const p = SEQ_PRESETS[idx];
+        document.getElementById('seq-expr').value = p.expr;
+        document.getElementById('seq-nmax').value = p.nmax;
+        document.getElementById('eps-input').value = p.eps;
+        document.getElementById('eps-slider').value = Math.min(1, Math.max(0.01, p.eps));
+        setContext(p.info);
+        analyzeSequence();
+    }
+
+    function onEpsSlider() {
+        const v = parseFloat(document.getElementById('eps-slider').value);
+        document.getElementById('eps-input').value = v.toFixed(2);
+        updateEpsilonAnalysis();
+    }
+
+    function onEpsInput() {
+        let v = parseFloat(document.getElementById('eps-input').value) || 0.1;
+        v = Math.max(1e-5, v);
+        document.getElementById('eps-slider').value = Math.min(1, Math.max(0.01, v));
+        updateEpsilonAnalysis();
+    }
+
+    function analyzeSequence() {
+        const exprStr = document.getElementById('seq-expr').value;
+        const nMax = Math.min(150, Math.max(5, parseInt(document.getElementById('seq-nmax').value) || 25));
+        const resBox = document.getElementById('res-seq');
+
+        try {
+            const node = math.parse(exprStr);
+            const f = node.compile();
+
+            const terms = [];
+            for (let n = 1; n <= nMax; n++) {
+                terms.push({ n, val: Number(f.evaluate({ n })) });
+            }
+
+            // Vzorčenje pri zelo velikih n za oceno limite, stekališč ter inf/sup
+            const farEven = [2000, 4000, 10000].map(n => Number(f.evaluate({ n })));
+            const farOdd = [2001, 4001, 10001].map(n => Number(f.evaluate({ n })));
+            const eLim = farEven[2], oLim = farOdd[2];
+
+            let hasLimit = false, L = null, s1 = null, s2 = null, divType = '';
+            const evenConv = isFinite(eLim) && Math.abs(farEven[2] - farEven[1]) < 1e-2 && Math.abs(eLim) < 1e6;
+            const oddConv = isFinite(oLim) && Math.abs(farOdd[2] - farOdd[1]) < 1e-2 && Math.abs(oLim) < 1e6;
+
+            if (evenConv && oddConv) {
+                if (Math.abs(eLim - oLim) < 1e-3) {
+                    hasLimit = true;
+                    L = Math.abs(0.5 * (eLim + oLim)) < 1e-7 ? 0 : Number((0.5 * (eLim + oLim)).toFixed(6));
+                } else {
+                    s1 = Number(Math.max(eLim, oLim).toFixed(4));
+                    s2 = Number(Math.min(eLim, oLim).toFixed(4));
+                    divType = 'twoClusters';
+                }
+            } else if (Math.abs(eLim) >= 1e6 || !isFinite(eLim)) {
+                divType = eLim * oLim > 0 ? (eLim > 0 ? '+inf' : '-inf') : 'oscInf';
+            } else {
+                divType = 'osc';
+            }
+
+            // Preverjanje monotonosti na prvih 80 členih
+            const checkTerms = [];
+            for (let n = 1; n <= 80; n++) checkTerms.push(Number(f.evaluate({ n })));
+            let inc = true, dec = true;
+            for (let i = 0; i < checkTerms.length - 1; i++) {
+                if (checkTerms[i+1] < checkTerms[i] - 1e-11) inc = false;
+                if (checkTerms[i+1] > checkTerms[i] + 1e-11) dec = false;
+            }
+            const monoText = (inc && dec) ? 'Konstantno' : (inc ? 'Naraščajoče (↗)' : (dec ? 'Padajoče (↘)' : 'Ni monotono (niha)'));
+
+            // Določitev min, max, inf, sup
+            const pool = [...checkTerms];
+            if (hasLimit && L !== null) pool.push(L);
+            if (s1 !== null) pool.push(s1, s2);
+            const finitePool = pool.filter(v => isFinite(v));
+
+            let infStr = '−∞', supStr = '+∞', minStr = 'ne obstaja', maxStr = 'ne obstaja';
+            if (divType !== '+inf' && divType !== 'oscInf') {
+                const supVal = Math.max(...finitePool);
+                supStr = Number(supVal.toFixed(4)).toString();
+                const attainedMax = checkTerms.some(v => Math.abs(v - supVal) < 1e-6);
+                maxStr = attainedMax ? supStr : 'ne obstaja (< sup)';
+                seqState.supVal = supVal;
+            }
+            if (divType !== '-inf' && divType !== 'oscInf') {
+                const infVal = Math.min(...finitePool);
+                infStr = Number(infVal.toFixed(4)).toString();
+                const attainedMin = checkTerms.some(v => Math.abs(v - infVal) < 1e-6);
+                minStr = attainedMin ? infStr : 'ne obstaja (> inf)';
+                seqState.infVal = infVal;
+            }
+
+            seqState.terms = terms;
+            seqState.nMax = nMax;
+            seqState.hasLimit = hasLimit;
+            seqState.L = L;
+            seqState.s1 = s1;
+            seqState.s2 = s2;
+            seqState.divType = divType;
+            seqState.nodeTex = node.toTex();
+
+            document.getElementById('seq-stats').innerHTML = `
+                <div class="stat-card"><small>Monotonost</small><strong>${monoText}</strong></div>
+                <div class="stat-card"><small>Infimum / Minimum</small><strong>inf = ${infStr} | min: ${minStr}</strong></div>
+                <div class="stat-card"><small>Supremum / Maksimum</small><strong>sup = ${supStr} | max: ${maxStr}</strong></div>
+                <div class="stat-card"><small>Konvergenca (n → ∞)</small><strong>${
+                    hasLimit ? `L = ${Number(L.toFixed(5))}` : (divType === 'twoClusters' ? `2 stekališči (${s2}, ${s1})` : 'Divergira')
+                }</strong></div>
+            `;
+
+            updateEpsilonAnalysis();
+        } catch (err) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Napaka v zapisu splošnega člena a_n: ${err.message}</span>`;
+        }
+    }
+
+    function updateEpsilonAnalysis() {
+        const eps = Math.max(1e-5, parseFloat(document.getElementById('eps-input').value) || 0.2);
+        seqState.eps = eps;
+        const badge = document.getElementById('eps-N-badge');
+        const resBox = document.getElementById('res-seq');
+
+        if (seqState.hasLimit && seqState.L !== null) {
+            // Poišči najmanjši N (preverimo do n = 2000), od katerega dalje so vsi členi znotraj |a_n - L| < eps
+            const f = math.parse(document.getElementById('seq-expr').value).compile();
+            let lastOutside = 0;
+            for (let n = 1; n <= 2000; n++) {
+                const v = Number(f.evaluate({ n }));
+                if (Math.abs(v - seqState.L) >= eps) lastOutside = n;
+            }
+            const N = lastOutside + 1;
+            seqState.firstN = N;
+            badge.textContent = N > 2000 ? 'N > 2000' : `Prvi indeks N = ${N}`;
+            badge.style.background = '#15803d';
+
+            resBox.style.display = 'block';
+            renderLatex(resBox,
+                `\\lim_{n \\to \\infty} ${seqState.nodeTex} = ${numToLatex(seqState.L, true)}, \\qquad ` +
+                `\\text{za } \\varepsilon = ${eps} \\text{ velja } |a_n - L| < \\varepsilon \\text{ za vse } n \\ge ${N > 2000 ? '2000+' : N}.`,
+                true
+            );
+        } else {
+            seqState.firstN = null;
+            badge.textContent = 'Ni limite L';
+            badge.style.background = '#b91c1c';
+            resBox.style.display = 'block';
+            const msg = seqState.divType === 'twoClusters'
+                ? `\\text{Zaporedje NIMA limite, ker ima dve stekališči: } S_1 = ${numToLatex(seqState.s1, true)} \\text{ in } S_2 = ${numToLatex(seqState.s2, true)}.`
+                : `\\text{Zaporedje } a_n = ${seqState.nodeTex} \\text{ divergira (nima končne limite).}`;
+            renderLatex(resBox, msg, true);
+        }
+
+        // Tabela prvih 12 členov
+        const tbl = document.getElementById('seq-table');
+        const showTerms = seqState.terms.slice(0, 12);
+        let hRow = '<tr><th>Indeks n</th>', vRow = '<tr><th>Člen a_n</th>';
+        showTerms.forEach(t => {
+            const inside = seqState.hasLimit && Math.abs(t.val - seqState.L) < eps;
+            const cls = seqState.hasLimit ? (inside ? 'in-eps' : 'out-eps') : '';
+            hRow += `<th>n = ${t.n}</th>`;
+            vRow += `<td class="${cls}">${isFinite(t.val) ? Number(t.val.toFixed(4)) : 'nedef.'}</td>`;
+        });
+        tbl.innerHTML = `<thead>${hRow}</tr></thead><tbody>${vRow}</tr></tbody>`;
+
+        drawSeqCanvas();
+    }
+
+    function drawSeqCanvas() {
+        const canvas = document.getElementById('canvas-seq');
+        if (!canvas || !seqState.terms.length) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const padL = 56, padR = 24, padT = 28, padB = 38;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const vals = seqState.terms.map(t => t.val).filter(v => isFinite(v));
+        if (seqState.hasLimit) vals.push(seqState.L + seqState.eps, seqState.L - seqState.eps);
+        if (seqState.s1 !== null) vals.push(seqState.s1, seqState.s2);
+
+        let yMin = Math.min(...vals), yMax = Math.max(...vals);
+        const ySpan = Math.max(0.5, yMax - yMin);
+        yMin -= 0.2 * ySpan; yMax += 0.2 * ySpan;
+
+        const nMax = seqState.nMax;
+        const toX = (n) => padL + ((n - 0.4) / (nMax + 0.4)) * pw;
+        const toY = (y) => padT + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+        // Vodoravna mreža
+        ctx.font = '11px Consolas, monospace';
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        const yStep = Math.pow(10, Math.floor(Math.log10(ySpan / 5)));
+        const niceY = (ySpan / yStep > 10) ? yStep * 2 : yStep;
+        for (let gy = Math.ceil(yMin / niceY) * niceY; gy <= yMax; gy += niceY) {
+            const py = toY(gy);
+            ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+            ctx.fillStyle = '#64748b'; ctx.textAlign = 'right';
+            ctx.fillText(Number(gy.toFixed(3)).toString(), padL - 7, py + 4);
+        }
+
+        // Epsilon pas okoli L
+        if (seqState.hasLimit && seqState.L !== null) {
+            const yTop = toY(seqState.L + seqState.eps);
+            const yBot = toY(seqState.L - seqState.eps);
+            const yLim = toY(seqState.L);
+
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+            ctx.fillRect(padL, yTop, pw, yBot - yTop);
+
+            ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(padL, yTop); ctx.lineTo(padL + pw, yTop); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(padL, yBot); ctx.lineTo(padL + pw, yBot); ctx.stroke();
+
+            ctx.save();
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.setLineDash([6, 5]);
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(padL, yLim); ctx.lineTo(padL + pw, yLim); ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#1e3a8a';
+            ctx.font = 'bold 12px Segoe UI, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`L = ${Number(seqState.L.toFixed(4))} (±ε)`, padL + pw - 6, yLim - 6);
+
+            // Navpična meja N
+            if (seqState.firstN && seqState.firstN <= nMax) {
+                const xN = toX(seqState.firstN);
+                ctx.save();
+                ctx.strokeStyle = '#15803d';
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1.6;
+                ctx.beginPath(); ctx.moveTo(xN, padT); ctx.lineTo(xN, padT + ph); ctx.stroke();
+                ctx.fillStyle = '#15803d';
+                ctx.textAlign = 'left';
+                ctx.fillText(`N = ${seqState.firstN}`, xN + 5, padT + 15);
+                ctx.restore();
+            }
+        } else if (seqState.divType === 'twoClusters') {
+            [seqState.s1, seqState.s2].forEach((s, idx) => {
+                const ys = toY(s);
+                ctx.save();
+                ctx.strokeStyle = '#b91c1c';
+                ctx.setLineDash([6, 5]);
+                ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(padL, ys); ctx.lineTo(padL + pw, ys); ctx.stroke();
+                ctx.fillStyle = '#b91c1c';
+                ctx.font = 'bold 12px Segoe UI, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(`S_${idx+1} = ${s}`, padL + pw - 6, ys - 6);
+                ctx.restore();
+            });
+        }
+
+        // Os y = 0
+        if (yMin <= 0 && yMax >= 0) {
+            const y0 = toY(0);
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + pw, y0); ctx.stroke();
+        }
+
+        // Izris členov a_n kot diskretnih točk s tankimi stebrički
+        const baseLineY = (yMin <= 0 && yMax >= 0) ? toY(0) : (padT + ph);
+        const nStepLbl = Math.max(1, Math.round(nMax / 12));
+
+        seqState.terms.forEach((t, idx) => {
+            if (!isFinite(t.val)) return;
+            const px = toX(t.n), py = toY(t.val);
+
+            // Oznake n na abscisi
+            if (t.n === 1 || t.n % nStepLbl === 0 || t.n === nMax) {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '11px Consolas, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(t.n.toString(), px, padT + ph + 16);
+            }
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(px, baseLineY); ctx.lineTo(px, py); ctx.stroke();
+
+            const inside = seqState.hasLimit && Math.abs(t.val - seqState.L) < seqState.eps;
+            const ptColor = seqState.hasLimit ? (inside ? '#16a34a' : '#dc2626') : '#2563eb';
+            const r = seqState.hoverIdx === idx ? 7 : 4.8;
+
+            ctx.beginPath();
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+            ctx.fillStyle = ptColor;
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+        });
+
+        // Tooltip ob preletu člena z miško
+        if (seqState.hoverIdx !== null && seqState.terms[seqState.hoverIdx]) {
+            const t = seqState.terms[seqState.hoverIdx];
+            const px = toX(t.n), py = toY(t.val);
+            const diffStr = seqState.hasLimit ? ` | |a_n−L| = ${Math.abs(t.val - seqState.L).toFixed(4)}` : '';
+            const txt = `n = ${t.n}, a_${t.n} = ${t.val.toFixed(5)}${diffStr}`;
+            ctx.font = 'bold 12px Consolas, monospace';
+            const tw = ctx.measureText(txt).width + 14;
+            const bx = Math.min(padL + pw - tw - 4, Math.max(padL + 4, px + 10));
+            const by = Math.max(padT + 6, py - 28);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+            ctx.fillRect(bx, by, tw, 22);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.fillText(txt, bx + 7, by + 15);
+        }
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(padL, padT, pw, ph);
+    }
+
+    // Sledenje miške nad členi zaporedja
+    function bindSeqCanvas() {
+        const canvas = document.getElementById('canvas-seq');
+        canvas.addEventListener('mousemove', e => {
+            const r = canvas.getBoundingClientRect();
+            const mx = e.clientX - r.left;
+            const padL = 56, padR = 24, pw = r.width - padL - padR;
+            const nApprox = Math.round(((mx - padL) / pw) * (seqState.nMax + 0.4) + 0.4);
+            if (nApprox >= 1 && nApprox <= seqState.nMax) seqState.hoverIdx = nApprox - 1;
+            else seqState.hoverIdx = null;
+            drawSeqCanvas();
+        });
+        canvas.addEventListener('mouseleave', () => { seqState.hoverIdx = null; drawSeqCanvas(); });
+    }
+
+    // =========================================================================
+    // ZAVIHEK 2: PO ODSEKIH DEFINIRANE FUNKCIJE IN ZVEZNOST
+    // =========================================================================
+    const pwPlot = { xMin: -4, xMax: 6, yMin: -4, yMax: 5, defBox: [-4, 6, -4, 5], fns: [], c1: 0, c2: 2, inc1: 'lt', inc3: 'gt', markers: [], asymps: [] };
+
+    function syncPwLabels() {
+        let c1 = parseFloat(document.getElementById('pw-c1').value) || 0;
+        let c2 = parseFloat(document.getElementById('pw-c2').value) || 2;
+        if (c1 >= c2) { c2 = c1 + 1; document.getElementById('pw-c2').value = c2; }
+        const inc1 = document.getElementById('pw-inc1').value;
+        const inc3 = document.getElementById('pw-inc3').value;
+
+        document.getElementById('lbl-c1-a').textContent = `(c₁ = ${c1})`;
+        document.getElementById('lbl-c2-b').textContent = `(c₂ = ${c2})`;
+        const leftSign = inc1 === 'lt' ? '≤' : '<';
+        const rightSign = inc3 === 'gt' ? '≤' : '<';
+        document.getElementById('lbl-mid-cond').textContent = `${c1} ${leftSign} x ${rightSign} ${c2}`;
+    }
+
+    function onBoundaryRuleChange() {
+        syncPwLabels();
+        analyzePiecewise();
+    }
+
+    function loadPwPreset() {
+        const idx = document.getElementById('preset-pw').value;
+        if (idx === '' || !PW_PRESETS[idx]) return;
+        const p = PW_PRESETS[idx];
+        document.getElementById('pw-c1').value = p.c1;
+        document.getElementById('pw-c2').value = p.c2;
+        document.getElementById('pw-inc1').value = p.inc1;
+        document.getElementById('pw-inc3').value = p.inc3;
+        document.getElementById('pw-f1').value = p.f1;
+        document.getElementById('pw-f2').value = p.f2;
+        document.getElementById('pw-f3').value = p.f3;
+        document.getElementById('pw-x0').value = p.x0;
+        setContext(p.info);
+        syncPwLabels();
+        analyzePiecewise(true);
+    }
+
+    function evalPwAt(x, f1, f2, f3, c1, c2, inc1, inc3) {
+        if (inc1 === 'le' ? x <= c1 : x < c1) return { val: f1.evaluate({ x }), branch: 1 };
+        if (inc3 === 'ge' ? x >= c2 : x > c2) return { val: f3.evaluate({ x }), branch: 3 };
+        return { val: f2.evaluate({ x }), branch: 2 };
+    }
+
+    function checkJointContinuity(c, fLeft, fRight, leftIncludesC) {
+        const eps = 1e-6;
+        const l1 = fLeft.evaluate({ x: c - eps }), l2 = fLeft.evaluate({ x: c - eps * 10 });
+        const r1 = fRight.evaluate({ x: c + eps }), r2 = fRight.evaluate({ x: c + eps * 10 });
+
+        const leftBlowUp = !isFinite(l1) || Math.abs(l1) > 1e4 || Math.abs(l1 - l2) > 50;
+        const rightBlowUp = !isFinite(r1) || Math.abs(r1) > 1e4 || Math.abs(r1 - r2) > 50;
+
+        let limL = leftBlowUp ? (l1 > 0 ? '+\\infty' : '-\\infty') : Number(l1.toFixed(4));
+        let limR = rightBlowUp ? (r1 > 0 ? '+\\infty' : '-\\infty') : Number(r1.toFixed(4));
+
+        const fcRaw = leftIncludesC ? fLeft.evaluate({ x: c }) : fRight.evaluate({ x: c });
+        const fcFinite = isFinite(fcRaw) && Math.abs(fcRaw) < 1e5;
+        const isCont = !leftBlowUp && !rightBlowUp && fcFinite && Math.abs(l1 - r1) < 1e-3 && Math.abs(l1 - fcRaw) < 1e-3;
+
+        return {
+            isCont,
+            limL, limR,
+            lNum: leftBlowUp ? null : l1,
+            rNum: rightBlowUp ? null : r1,
+            fc: fcFinite ? Number(fcRaw.toFixed(4)) : null,
+            hasPole: leftBlowUp || rightBlowUp
+        };
+    }
+
+    function analyzePiecewise(resetBounds = false) {
+        syncPwLabels();
+        const c1 = parseFloat(document.getElementById('pw-c1').value) || 0;
+        const c2 = parseFloat(document.getElementById('pw-c2').value) || 2;
+        const inc1 = document.getElementById('pw-inc1').value;
+        const inc3 = document.getElementById('pw-inc3').value;
+        const x0 = parseFloat(document.getElementById('pw-x0').value) || 0;
+
+        const s1 = document.getElementById('pw-f1').value;
+        const s2 = document.getElementById('pw-f2').value;
+        const s3 = document.getElementById('pw-f3').value;
+        const resBox = document.getElementById('res-pw');
+        const stepsBox = document.getElementById('steps-pw');
+
+        try {
+            const n1 = math.parse(s1), n2 = math.parse(s2), n3 = math.parse(s3);
+            const f1 = n1.compile(), f2 = n2.compile(), f3 = n3.compile();
+
+            const j1 = checkJointContinuity(c1, f1, f2, inc1 === 'le');
+            const j2 = checkJointContinuity(c2, f2, f3, inc3 === 'gt');
+            const atX0 = evalPwAt(x0, f1, f2, f3, c1, c2, inc1, inc3);
+
+            const midIneq = `${c1} ${inc1 === 'lt' ? '\\le' : '<'} x ${inc3 === 'gt' ? '\\le' : '<'} ${c2}`;
+            const pwTex = `f(x) = \\begin{cases} ${n1.toTex()}, & x ${inc1 === 'lt' ? '<' : '\\le'} ${c1} \\\\ ${n2.toTex()}, & ${midIneq} \\\\ ${n3.toTex()}, & x ${inc3 === 'gt' ? '>' : '\\ge'} ${c2} \\end{cases}`;
+
+            resBox.style.display = 'block';
+            renderLatex(resBox,
+                `${pwTex} \\qquad \\Rightarrow \\qquad f(${x0}) = ${isFinite(atX0.val) ? numToLatex(atX0.val, true) : '\\text{nedef.}'} \\;(\\text{${atX0.branch}. odsek})`,
+                true
+            );
+
+            const fmtLim = (v) => typeof v === 'number' ? numToLatex(v, true) : v;
+            stepsBox.style.display = 'block';
+            stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Analiza enostranskih limit in zveznosti na stikih</h3>';
+
+            [
+                {
+                    desc: `1. Preverjanje zveznosti v prvem stiku c₁ = ${c1}:`,
+                    latex: `\\lim_{x \\to ${c1}^-} f(x) = ${fmtLim(j1.limL)}, \\quad \\lim_{x \\to ${c1}^+} f(x) = ${fmtLim(j1.limR)}, \\quad f(${c1}) = ${j1.fc !== null ? numToLatex(j1.fc, true) : '\\text{nedef.}'} \\quad \\Rightarrow \\quad \\mathbf{${j1.isCont ? '\\text{ZVEZNA v } x=' + c1 : '\\text{NEZVEZNA v } x=' + c1}}`
+                },
+                {
+                    desc: `2. Preverjanje zveznosti v drugem stiku c₂ = ${c2}:`,
+                    latex: `\\lim_{x \\to ${c2}^-} f(x) = ${fmtLim(j2.limL)}, \\quad \\lim_{x \\to ${c2}^+} f(x) = ${fmtLim(j2.limR)}, \\quad f(${c2}) = ${j2.fc !== null ? numToLatex(j2.fc, true) : '\\text{nedef.}'} \\quad \\Rightarrow \\quad \\mathbf{${j2.isCont ? '\\text{ZVEZNA v } x=' + c2 : '\\text{NEZVEZNA v } x=' + c2}}`
+                }
+            ].forEach(st => {
+                const div = document.createElement('div');
+                div.className = 'step-item';
+                div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+                stepsBox.appendChild(div);
+                renderLatex(div.querySelector('.step-math'), st.latex, true);
+            });
+
+            // Priprava izrisa s polnimi in praznimi krogci
+            const spanX = Math.max(3, (c2 - c1) * 1.6);
+            if (resetBounds || pwPlot.fns.length === 0) {
+                pwPlot.xMin = c1 - spanX;
+                pwPlot.xMax = c2 + spanX;
+                const ys = [];
+                for (let i = 0; i <= 120; i++) {
+                    const xv = pwPlot.xMin + (i / 120) * (pwPlot.xMax - pwPlot.xMin);
+                    if (Math.abs(xv - c1) < 0.03 || Math.abs(xv - c2) < 0.03) continue;
+                    const r = evalPwAt(xv, f1, f2, f3, c1, c2, inc1, inc3).val;
+                    if (isFinite(r) && Math.abs(r) < 40) ys.push(r);
+                }
+                let yLo = ys.length ? Math.min(...ys) : -4, yHi = ys.length ? Math.max(...ys) : 4;
+                const ySp = Math.max(2, yHi - yLo);
+                pwPlot.yMin = yLo - 0.3 * ySp;
+                pwPlot.yMax = yHi + 0.3 * ySp;
+                pwPlot.defBox = [pwPlot.xMin, pwPlot.xMax, pwPlot.yMin, pwPlot.yMax];
+            }
+
+            pwPlot.fns = [f1, f2, f3];
+            pwPlot.c1 = c1; pwPlot.c2 = c2; pwPlot.inc1 = inc1; pwPlot.inc3 = inc3;
+            pwPlot.asymps = [];
+            if (j1.hasPole) pwPlot.asymps.push(c1);
+            if (j2.hasPole) pwPlot.asymps.push(c2);
+
+            const markers = [];
+            // Krogci pri c1
+            if (j1.lNum !== null) markers.push({ x: c1, y: j1.lNum, color: '#dc2626', hollow: inc1 !== 'le' });
+            if (j1.rNum !== null) markers.push({ x: c1, y: j1.rNum, color: '#2563eb', hollow: inc1 === 'le' });
+            // Krogci pri c2
+            if (j2.lNum !== null) markers.push({ x: c2, y: j2.lNum, color: '#2563eb', hollow: inc3 === 'ge' });
+            if (j2.rNum !== null) markers.push({ x: c2, y: j2.rNum, color: '#16a34a', hollow: inc3 !== 'ge' });
+            // Vrednost v izbrani točki x0
+            if (isFinite(atX0.val)) {
+                markers.push({ x: x0, y: atX0.val, color: '#0f172a', hollow: false, label: `f(${x0})=${Number(atX0.val.toFixed(2))}` });
+            }
+            pwPlot.markers = markers;
+
+            drawPwCanvas();
+        } catch (err) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Napaka v predpisu odseka: ${err.message}</span>`;
+        }
+    }
+
+    function resetPwView() {
+        [pwPlot.xMin, pwPlot.xMax, pwPlot.yMin, pwPlot.yMax] = pwPlot.defBox;
+        drawPwCanvas();
+    }
+
+    function drawPwCanvas() {
+        const canvas = document.getElementById('canvas-pw');
+        if (!canvas || pwPlot.fns.length < 3) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const padL = 54, padR = 20, padT = 24, padB = 34;
+        const pw = w - padL - padR, ph = h - padT - padB;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const toX = (x) => padL + ((x - pwPlot.xMin) / (pwPlot.xMax - pwPlot.xMin)) * pw;
+        const toY = (y) => padT + ph - ((y - pwPlot.yMin) / (pwPlot.yMax - pwPlot.yMin)) * ph;
+
+        // Mreža
+        const stepX = Math.pow(10, Math.floor(Math.log10((pwPlot.xMax - pwPlot.xMin) / 7)));
+        const stepY = Math.pow(10, Math.floor(Math.log10((pwPlot.yMax - pwPlot.yMin) / 7)));
+        const sX = ((pwPlot.xMax - pwPlot.xMin) / stepX > 12) ? stepX * 2 : stepX;
+        const sY = ((pwPlot.yMax - pwPlot.yMin) / stepY > 12) ? stepY * 2 : stepY;
+
+        ctx.font = '11px Consolas, monospace';
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        for (let gx = Math.ceil(pwPlot.xMin / sX) * sX; gx <= pwPlot.xMax; gx += sX) {
+            const px = toX(gx);
+            ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+            ctx.fillStyle = '#64748b'; ctx.textAlign = 'center';
+            ctx.fillText(Number(gx.toFixed(3)).toString(), px, padT + ph + 15);
+        }
+        for (let gy = Math.ceil(pwPlot.yMin / sY) * sY; gy <= pwPlot.yMax; gy += sY) {
+            const py = toY(gy);
+            ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + pw, py); ctx.stroke();
+            ctx.fillStyle = '#64748b'; ctx.textAlign = 'right';
+            ctx.fillText(Number(gy.toFixed(3)).toString(), padL - 7, py + 4);
+        }
+
+        // Glavni osi
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.5;
+        if (pwPlot.xMin <= 0 && pwPlot.xMax >= 0) {
+            const x0 = toX(0); ctx.beginPath(); ctx.moveTo(x0, padT); ctx.lineTo(x0, padT + ph); ctx.stroke();
+        }
+        if (pwPlot.yMin <= 0 && pwPlot.yMax >= 0) {
+            const y0 = toY(0); ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + pw, y0); ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, padT, pw, ph); ctx.clip();
+
+        // Navpične črtkane meje odsekov c1 in c2
+        [pwPlot.c1, pwPlot.c2].forEach(c => {
+            const cx = toX(c);
+            const isPole = pwPlot.asymps.includes(c);
+            ctx.save();
+            ctx.strokeStyle = isPole ? 'rgba(220, 38, 38, 0.6)' : 'rgba(100, 116, 139, 0.35)';
+            ctx.setLineDash([6, 5]);
+            ctx.lineWidth = isPole ? 2 : 1.2;
+            ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke();
+            ctx.restore();
+        });
+
+        // Izris vsakega od treh odsekov posebej v svoji barvi
+        const branches = [
+            { fn: pwPlot.fns[0], lo: pwPlot.xMin, hi: Math.min(pwPlot.xMax, pwPlot.c1 - 1e-5), color: '#dc2626' },
+            { fn: pwPlot.fns[1], lo: Math.max(pwPlot.xMin, pwPlot.c1 + 1e-5), hi: Math.min(pwPlot.xMax, pwPlot.c2 - 1e-5), color: '#2563eb' },
+            { fn: pwPlot.fns[2], lo: Math.max(pwPlot.xMin, pwPlot.c2 + 1e-5), hi: pwPlot.xMax, color: '#16a34a' }
+        ];
+
+        branches.forEach(br => {
+            if (br.hi <= br.lo) return;
+            ctx.strokeStyle = br.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            let pen = false, prevPy = 0;
+            const steps = 180;
+            for (let i = 0; i <= steps; i++) {
+                const xv = br.lo + (i / steps) * (br.hi - br.lo);
+                let yv;
+                try { yv = br.fn.evaluate({ x: xv }); } catch (e) { yv = NaN; }
+                if (!isFinite(yv) || Math.abs(yv) > 1e5) { pen = false; continue; }
+                const px = toX(xv), py = toY(yv);
+                if (pen && Math.abs(py - prevPy) > ph * 1.3) pen = false;
+                if (!pen) { ctx.moveTo(px, py); pen = true; }
+                else ctx.lineTo(px, py);
+                prevPy = py;
+            }
+            ctx.stroke();
+        });
+
+        // Izris praznih in polnih krogcev (najprej prazni, nato polni na vrhu)
+        const sortedMarkers = [...pwPlot.markers].sort((a, b) => (b.hollow ? 1 : 0) - (a.hollow ? 1 : 0));
+        sortedMarkers.forEach(m => {
+            const px = toX(m.x), py = toY(m.y);
+            ctx.beginPath();
+            ctx.arc(px, py, 6, 0, Math.PI * 2);
+            if (m.hollow) {
+                ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.strokeStyle = m.color; ctx.lineWidth = 2.6; ctx.stroke();
+            } else {
+                ctx.fillStyle = m.color; ctx.fill();
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+            }
+            if (m.label) {
+                ctx.font = 'bold 12px Segoe UI, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'left';
+                ctx.fillText(m.label, px + 9, py - 8);
+            }
+        });
+
+        ctx.restore();
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.strokeRect(padL, padT, pw, ph);
+    }
+
+    function bindPwCanvas() {
+        const canvas = document.getElementById('canvas-pw');
+        let drag = false, lx = 0, ly = 0;
+        canvas.addEventListener('mousedown', e => { drag = true; lx = e.clientX; ly = e.clientY; });
+        window.addEventListener('mouseup', () => { drag = false; });
+        canvas.addEventListener('mousemove', e => {
+            if (!drag) return;
+            const r = canvas.getBoundingClientRect();
+            const pw = Math.max(50, r.width - 74), ph = Math.max(50, r.height - 58);
+            const dx = -((e.clientX - lx) / pw) * (pwPlot.xMax - pwPlot.xMin);
+            const dy = ((e.clientY - ly) / ph) * (pwPlot.yMax - pwPlot.yMin);
+            pwPlot.xMin += dx; pwPlot.xMax += dx; pwPlot.yMin += dy; pwPlot.yMax += dy;
+            lx = e.clientX; ly = e.clientY;
+            drawPwCanvas();
+        });
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            const factor = e.deltaY > 0 ? 1.14 : 0.88;
+            const cx = 0.5 * (pwPlot.xMin + pwPlot.xMax), cy = 0.5 * (pwPlot.yMin + pwPlot.yMax);
+            const hw = 0.5 * (pwPlot.xMax - pwPlot.xMin) * factor, hh = 0.5 * (pwPlot.yMax - pwPlot.yMin) * factor;
+            pwPlot.xMin = cx - hw; pwPlot.xMax = cx + hw; pwPlot.yMin = cy - hh; pwPlot.yMax = cy + hh;
+            drawPwCanvas();
+        }, { passive: false });
+    }
+
+    function generateShareQr() {
+        if (typeof showQrForParams !== 'function') return;
+        if (activeTab === 'seq') {
+            showQrForParams({
+                tab: 'seq',
+                expr: document.getElementById('seq-expr').value,
+                nmax: document.getElementById('seq-nmax').value,
+                eps: document.getElementById('eps-input').value
+            });
+        } else {
+            showQrForParams({
+                tab: 'pw',
+                c1: document.getElementById('pw-c1').value,
+                c2: document.getElementById('pw-c2').value,
+                inc1: document.getElementById('pw-inc1').value,
+                inc3: document.getElementById('pw-inc3').value,
+                f1: document.getElementById('pw-f1').value,
+                f2: document.getElementById('pw-f2').value,
+                f3: document.getElementById('pw-f3').value,
+                x0: document.getElementById('pw-x0').value
+            });
+        }
+    }
+
+    window.addEventListener('resize', () => {
+        if (activeTab === 'seq') drawSeqCanvas();
+        else drawPwCanvas();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        populateDropdown('preset-seq', SEQ_PRESETS);
+        populateDropdown('preset-pw', PW_PRESETS);
+        bindSeqCanvas();
+        bindPwCanvas();
+
+        const params = getQueryParams();
+        if (params.tab === 'pw') {
+            if (params.c1) document.getElementById('pw-c1').value = params.c1;
+            if (params.c2) document.getElementById('pw-c2').value = params.c2;
+            if (params.inc1) document.getElementById('pw-inc1').value = params.inc1;
+            if (params.inc3) document.getElementById('pw-inc3').value = params.inc3;
+            if (params.f1) document.getElementById('pw-f1').value = params.f1;
+            if (params.f2) document.getElementById('pw-f2').value = params.f2;
+            if (params.f3) document.getElementById('pw-f3').value = params.f3;
+            if (params.x0) document.getElementById('pw-x0').value = params.x0;
+            switchTab('pw');
+            analyzePiecewise(true);
+        } else if (params.tab === 'seq' && params.expr) {
+            document.getElementById('seq-expr').value = params.expr;
+            if (params.nmax) document.getElementById('seq-nmax').value = params.nmax;
+            if (params.eps) {
+                document.getElementById('eps-input').value = params.eps;
+                document.getElementById('eps-slider').value = Math.min(1, Math.max(0.01, parseFloat(params.eps)));
+            }
+            analyzeSequence();
+        } else {
+            // Privzeto naloži primer iz str. 85 (konvergenca v ε-pasu) in na 2. zavihku Primer 4.7
+            document.getElementById('preset-pw').value = '0';
+            document.getElementById('preset-seq').value = '3';
+            loadSeqPreset();
+        }
+    });
+</script>
+</body>
+</html>

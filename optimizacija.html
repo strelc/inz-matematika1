@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statika nosilcev, zlepki in optimizacija – VSŠ Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .sub-tabs {
+            display: flex; gap: 8px; flex-wrap: wrap;
+            border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin: 18px 0;
+        }
+        .sub-tab {
+            padding: 10px 18px; border-radius: 8px; border: 1px solid #cbd5e1;
+            background: #f8fafc; font-weight: 600; cursor: pointer; color: #1e293b; transition: 0.15s;
+        }
+        .sub-tab:hover { background: #e2e8f0; }
+        .sub-tab.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+        .tab-section { display: none; }
+        .tab-section.active { display: block; }
+
+        .canvas-box {
+            width: 100%; height: 560px; border: 1px solid #cbd5e1;
+            border-radius: 10px; margin-top: 16px; position: relative; overflow: hidden;
+            background: #ffffff;
+        }
+        .plot-canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+        .plot-hint { font-size: 0.84rem; color: #64748b; text-align: center; margin-top: 6px; }
+
+        .mode-switch {
+            display: inline-flex; border: 1px solid #cbd5e1; border-radius: 8px;
+            overflow: hidden; background: #f8fafc;
+        }
+        .mode-switch button {
+            border: none; background: transparent; padding: 8px 14px;
+            font-weight: 600; font-size: 0.9rem; cursor: pointer; color: #475569;
+        }
+        .mode-switch button.active { background: #1e3a8a; color: white; }
+
+        .cand-table {
+            width: 100%; border-collapse: collapse; margin-top: 14px;
+            font-family: 'Consolas', monospace; font-size: 0.9rem;
+        }
+        .cand-table th, .cand-table td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: center; }
+        .cand-table th { background: #f1f5f9; }
+        .row-min { background: #dbeafe; color: #1e3a8a; font-weight: 700; }
+        .row-max { background: #dcfce7; color: #166534; font-weight: 700; }
+
+        .pts-bar {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 12px; margin-bottom: 12px;
+        }
+        .pt-pill {
+            display: flex; align-items: center; gap: 4px;
+            background: white; border: 1px solid #cbd5e1; border-radius: 6px;
+            padding: 4px 8px; font-family: 'Consolas', monospace; font-size: 0.85rem;
+        }
+        .pt-pill input { width: 54px; padding: 4px; text-align: center; font-family: monospace; }
+
+        @media (max-width: 768px) { .canvas-box { height: 460px; } }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Statika nosilcev, kubični zlepki in inženirska optimizacija</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <div class="sub-tabs">
+            <button class="sub-tab active" data-tab="beam" onclick="switchTab('beam')">1. Upogib nosilca (w, φ, M, V) in lega armature</button>
+            <button class="sub-tab" data-tab="opt" onclick="switchTab('opt')">2. Globalni ekstremi in Lagrangeevi multiplikatorji</button>
+            <button class="sub-tab" data-tab="spline" onclick="switchTab('spline')">3. Kubični zlepki (trasiranje ceste)</button>
+        </div>
+
+        <div id="context-box" class="eng-context"></div>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 1: VERIGA ODVODOV NOSILCA IN POZICIJA ARMATURE          -->
+        <!-- =============================================================== -->
+        <section id="sec-beam" class="tab-section active">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 240px;">
+                    <label>Funkcija povesa nosilca w(x) na [0, L]:</label>
+                    <input type="text" id="beam-w" value="-(x^4 - 12*x^3 + 216*x) / 240">
+                </div>
+                <div class="field">
+                    <label>Razpon L [m]:</label>
+                    <input type="number" id="beam-L" value="6" min="0.5" max="50" step="0.5" style="width:85px;">
+                </div>
+                <div class="field" style="flex: 1.8; min-width: 240px;">
+                    <label>Primeri iz skripte (Poglavje 5.1 – 5.2):</label>
+                    <select id="preset-beam" onchange="loadBeamPreset()"></select>
+                </div>
+                <button class="btn btn-success" onclick="analyzeBeam()">Analiziraj nosilec</button>
+            </div>
+
+            <div class="canvas-box" style="height: 600px;">
+                <canvas id="canvas-beam" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-hint">
+                Premikajte miško vzdolž nosilca za hkratni odčitek povesa w(x), zasuka φ(x), ukrivljenosti w''(x) in potrebne lege armature (rdeča črta v prerezu).
+            </div>
+
+            <div id="res-beam" class="result-panel" style="display:none;"></div>
+            <div id="steps-beam" class="steps-panel" style="display:none;"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 2: GLOBALNI EKSTREMI NA PRAVOKOTNIKU & LAGRANGE         -->
+        <!-- =============================================================== -->
+        <section id="sec-opt" class="tab-section">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                <div class="mode-switch">
+                    <button id="btn-mode-rect" class="active" onclick="setOptMode('rect')">A. Globalni ekstremi na pravokotniku</button>
+                    <button id="btn-mode-lag" onclick="setOptMode('lag')">B. Vezani ekstremi (Lagrange g(x,y) = 0)</button>
+                </div>
+
+                <div class="field" style="min-width: 270px; flex: 1; max-width: 460px;">
+                    <select id="preset-opt" onchange="loadOptPreset()"></select>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="field" style="flex: 1.8; min-width: 200px;">
+                    <label>Ciljna funkcija f(x, y):</label>
+                    <input type="text" id="opt-f" value="x^2 + y^2 - x*y - x - y">
+                </div>
+
+                <div class="field" id="wrap-opt-g" style="flex: 1.8; min-width: 200px; display:none;">
+                    <label>Pogojna enačba g(x, y) = 0 (vnesite levo stran g):</label>
+                    <input type="text" id="opt-g" value="x^2 + y^2 - 8">
+                </div>
+
+                <div class="field">
+                    <label id="lbl-opt-x">Meji x [x_min, x_max]:</label>
+                    <div style="display:flex; gap:4px;">
+                        <input type="number" id="opt-xmin" value="0" step="0.5" style="width:68px;">
+                        <input type="number" id="opt-xmax" value="2" step="0.5" style="width:68px;">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label id="lbl-opt-y">Meji y [y_min, y_max]:</label>
+                    <div style="display:flex; gap:4px;">
+                        <input type="number" id="opt-ymin" value="0" step="0.5" style="width:68px;">
+                        <input type="number" id="opt-ymax" value="2" step="0.5" style="width:68px;">
+                    </div>
+                </div>
+
+                <button class="btn btn-success" onclick="analyzeOptimization()">Poišči ekstreme</button>
+            </div>
+
+            <div class="canvas-box" style="height: 500px;">
+                <canvas id="canvas-opt" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-hint" id="hint-opt">
+                Barvno polje in nivojnice prikazujejo vrednosti f(x, y). Označeni so vsi kandidati v notranjosti, na stranicah in v ogliščih.
+            </div>
+
+            <div id="res-opt" class="result-panel" style="display:none;"></div>
+            <div id="steps-opt" class="steps-panel" style="display:none;"></div>
+            <div id="table-opt-wrap" style="overflow-x:auto;"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 3: KUBIČNI ZLEPKI (TRASIRANJE CESTE)                    -->
+        <!-- =============================================================== -->
+        <section id="sec-spline" class="tab-section">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 240px;">
+                    <label>Primeri trasiranja (Poglavje 5.2.3 – Kubični zlepki):</label>
+                    <select id="preset-spline" onchange="loadSplinePreset()"></select>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-outline" onclick="addSplinePoint()">+ Dodaj točko</button>
+                    <button class="btn btn-outline" onclick="removeSplinePoint()">− Odstrani zadnjo</button>
+                    <button class="btn btn-success" onclick="solveAndDrawSpline()">Izračunaj zlepek</button>
+                </div>
+            </div>
+
+            <div id="spline-points-bar" class="pts-bar"></div>
+
+            <div class="canvas-box" style="height: 520px;">
+                <canvas id="canvas-spline" class="plot-canvas"></canvas>
+            </div>
+            <div class="plot-hint">
+                🖱️ <strong>Interaktivno:</strong> Z miško ali prstom primite in premaknite katerokoli rdečo točko T_i! Zgoraj je gladek kubični zlepek S(x), spodaj pa zvezna ukrivljenost S''(x).
+            </div>
+
+            <div id="res-spline" class="result-panel" style="display:none;"></div>
+            <div id="steps-spline" class="steps-panel" style="display:none;"></div>
+        </section>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    if (typeof window.initPortal === 'function') initPortal('optimizacija');
+
+    let activeTab = 'beam';
+    let optMode = 'rect';
+
+    // =========================================================================
+    // PREDNASTAVLJENI PRIMERI IZ SKRIPTE (POGLAVJE 5)
+    // =========================================================================
+    const BEAM_PRESETS = [
+        {
+            name: 'Prostoležeči nosilec (L = 6 m): Konveksen poves, armatura spodaj',
+            w: '-(x^4 - 12*x^3 + 216*x) / 240', L: 6,
+            info: '<strong>Inženirski primer 5.1 in 5.3 (str. 100, 104):</strong> Prostoležeči nosilec pod zvezno obtežbo se povesi navzdol ($w(x) < 0$) v obliki posode $\\cup$, zato je po vsej dolžini $w\'\'(x) > 0$ (konveksen). Natezne napetosti so spodaj, zato položimo <em>armaturo na spodnjo stran</em>.'
+        },
+        {
+            name: 'Nosilec s previsom / konzolo (L = 6 m): Prevoj in menjava armature zgoraj/spodaj',
+            w: '-(x^4 - 10*x^3 + 24*x^2) / 120', L: 6,
+            info: '<strong>Inženirski primer 5.3 (str. 104 – polje in podpora):</strong> V polju je ukrivljenost $w\'\'(x) > 0$ (armatura <em>spodaj</em>), čez vmesno podporo proti previsu pa graf postane konkaven ($w\'\'(x) < 0$, $\\cap$), zato se natezna cona preseli in moramo <em>armaturo prestaviti zgoraj</em>!'
+        },
+        {
+            name: 'Obojestransko vpet nosilec (L = 6 m): Dva prevoja (zgoraj – spodaj – zgoraj)',
+            w: '-x^2 * (6 - x)^2 / 144', L: 6,
+            info: '<strong>Statično nedoločen vpet nosilec:</strong> Ob obeh vpetjih je nosilec konkaven ($w\'\' < 0$, armatura <em>zgoraj</em>), v srednjem polju med prevojema ($x \\in (1.27, 4.73)\\text{ m}$) pa konveksen ($w\'\' > 0$, armatura <em>spodaj</em>).'
+        },
+        {
+            name: 'Inženirski primer 5.2 iz skripte (str. 101): Konzola w(x) = -0.01*x^2*(6 - x)',
+            w: '-0.01 * x^2 * (6 - x)', L: 4,
+            info: '<strong>Inženirski primer 5.2 iz skripte (str. 101–102, zapisan s predznakom navzdol):</strong> Zasuk $\\varphi(x) = w\'(x)$ doseže ekstremno vrednost pri $x = 2\\text{ m}$ (kjer je $w\'\'(2) = 0$). Od vpetja do $x=2\\text{ m}$ je konzola konkavna ($\cap$, armatura zgoraj).'
+        }
+    ];
+
+    const OPT_PRESETS = [
+        {
+            mode: 'rect',
+            name: 'Primer 5.13 iz skripte (str. 113): x² + y² − xy − x − y na [0, 2]×[0, 2]',
+            f: 'x^2 + y^2 - x*y - x - y', g: '', xmin: 0, xmax: 2, ymin: 0, ymax: 2,
+            info: '<strong>Primer 5.13 iz skripte (str. 113–115):</strong> Notranja stacionarna točka $T_1(1,1)$ da globalni minimum $-1$, štirje kandidati na stranicah dajo $-0.25$, v ogliščih $(2,0)$ in $(0,2)$ pa funkcija doseže globalni maksimum $2$.'
+        },
+        {
+            mode: 'rect',
+            name: 'Primer 5.12 iz skripte (str. 111): Paraboloid x² + y² na [−1, 1]×[−1, 1]',
+            f: 'x^2 + y^2', g: '', xmin: -1, xmax: 1, ymin: -1, ymax: 1,
+            info: '<strong>Primer 5.12 iz skripte (str. 111–113):</strong> Globalni minimum $0$ je v izhodišču $(0,0)$, globalni maksimum $2$ pa v vseh štirih ogliščih kvadrata $(\\pm 1, \\pm 1)$.'
+        },
+        {
+            mode: 'lag',
+            name: 'Primer 5.14 iz skripte (str. 116): Lagrange f = x*y na krožnici x² + y² = 8',
+            f: 'x * y', g: 'x^2 + y^2 - 8', xmin: -3.5, xmax: 3.5, ymin: -3.5, ymax: 3.5,
+            info: '<strong>Primer 5.14 iz skripte (str. 116–117):</strong> Pogoj $\\nabla f = \\lambda \\nabla g$ da premici $y = \\pm x$. V točkah $(2,2)$ in $(-2,-2)$ se nivojnica $xy = 4$ dotakne krožnice (vezani max), v $(2,-2)$ in $(-2,2)$ pa nivojnica $xy = -4$ (vezani min).'
+        },
+        {
+            mode: 'lag',
+            name: 'Inženirski primer 5.7 (str. 117): Maksimalen volumen rezervoarja (S = 100 m²)',
+            f: 'pi * x^2 * y', g: 'pi * x^2 + 2 * pi * x * y - 100', xmin: 0.3, xmax: 6, ymin: 0.3, ymax: 6,
+            info: '<strong>Inženirski primer 5.7 iz skripte (str. 117, $x = r, y = v$):</strong> Iščemo največji volumen betonskega valja $V(r,v) = \\pi r^2 v$ pri fiksni površini dna in plašča $\\pi r^2 + 2\\pi r v = 100\\text{ m}^2$. Lagrangeeva metoda da optimalno razmerje $r = v \\approx 3.257\\text{ m}$ ($V_{\\max} \\approx 108.58\\text{ m}^3$).'
+        },
+        {
+            mode: 'lag',
+            name: 'Vaja 15 iz skripte (str. 119): Ograditev gradbišča ob reki (2x + y = 100 m)',
+            f: 'x * y', g: '2*x + y - 100', xmin: 0, xmax: 55, ymin: 0, ymax: 105,
+            info: '<strong>Vaja 15 iz skripte (str. 119):</strong> Ob reki ogradimo 3 stranice pravokotnega gradbišča ($2x + y = 100$). Maksimalna ploščina $P = 1250\\text{ m}^2$ nastopi pri $x = 25\\text{ m}$ in $y = 50\\text{ m}$, kjer se hiperbola $xy = 1250$ dotakne premice pogoja.'
+        },
+        {
+            mode: 'lag',
+            name: 'Vaja 14 iz skripte (str. 119): Vezani ekstrem f = x*y pri pogoju 2x + y = 4',
+            f: 'x * y', g: '2*x + y - 4', xmin: -1, xmax: 3, ymin: -1, ymax: 5,
+            info: '<strong>Vaja 14 iz skripte (str. 119):</strong> Sistem $\\mathcal{L}_x = 0, \\mathcal{L}_y = 0, 2x+y-4=0$ da vezani maksimum $f(1, 2) = 2$.'
+        }
+    ];
+
+    const SPLINE_PRESETS = [
+        {
+            name: 'Inženirski primer 5.4 (str. 106): Zavita trasa ceste skozi 4 točke',
+            pts: [[0, 1], [2, 3.2], [4.5, 1.5], [7, 3.8]],
+            info: '<strong>Inženirski primer 5.4 iz skripte (str. 106):</strong> Kubični zlepek poveže točke $T_0, T_1, T_2, T_3$ s polinomi 3. stopnje tako, da se v stikih ujemajo vrednosti, nakloni ($S\'_i$) in ukrivljenosti ($S\'\'_i$). Zato na spodnjem grafu ukrivljenosti ni skokov – volana pri vožnji ne „cukne“.'
+        },
+        {
+            name: 'Vertikalni potek prometnice: Vzpon čez greben in spust v dolino',
+            pts: [[0, 0], [2, 2.5], [4, 2.2], [6, 0.2], [8, 1.4]],
+            info: '<strong>Vertikalna zaokrožitev osi ceste:</strong> Z miško povlecite srednje točke gor ali dol in opazujte, kako se vsi kubični odseki gladko prilagodijo.'
+        },
+        {
+            name: 'MKE interpolacija upogibne črte iz izmerjenih pomikov v vozliščih',
+            pts: [[0, 0], [2, -1.8], [4, -1.2], [6, 0]],
+            info: '<strong>Interpolacija povesov med vozlišči:</strong> Iz štirih diskretnih meritev pomika rekonstruiramo zvezno in dvakrat odvedljivo upogibno črto.'
+        }
+    ];
+
+    function setContext(html) {
+        const box = document.getElementById('context-box');
+        if (html) {
+            box.innerHTML = html.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+        }
+    }
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        document.getElementById(`sec-${tab}`).classList.add('active');
+
+        if (tab === 'beam') analyzeBeam();
+        else if (tab === 'opt') analyzeOptimization();
+        else solveAndDrawSpline();
+    }
+
+    // =========================================================================
+    // ZAVIHEK 1: UPOGIB NOSILCA IN LEGA ARMATURE
+    // =========================================================================
+    let beamState = { L: 6, fnW: null, fnP: null, fnK: null, fnV: null, inflections: [], hoverX: null };
+
+    function loadBeamPreset() {
+        const idx = document.getElementById('preset-beam').value;
+        if (idx === '' || !BEAM_PRESETS[idx]) return;
+        const p = BEAM_PRESETS[idx];
+        document.getElementById('beam-w').value = p.w;
+        document.getElementById('beam-L').value = p.L;
+        setContext(p.info);
+        analyzeBeam();
+    }
+
+    function analyzeBeam() {
+        const wStr = document.getElementById('beam-w').value;
+        const L = Math.max(0.5, parseFloat(document.getElementById('beam-L').value) || 6);
+        const resBox = document.getElementById('res-beam');
+        const stepsBox = document.getElementById('steps-beam');
+
+        try {
+            const nW = math.parse(wStr);
+            const nP = math.derivative(nW, 'x');
+            const nK = math.derivative(nP, 'x');
+            const nV = math.derivative(nK, 'x');
+            const nQ = math.derivative(nV, 'x');
+
+            const fnW = nW.compile(), fnP = nP.compile(), fnK = nK.compile(), fnV = nV.compile();
+
+            // Poišči prevojne točke w''(x) = 0 na (0, L)
+            const inflections = [];
+            const N = 300;
+            let px = 0, pk = fnK.evaluate({ x: 0 });
+            for (let i = 1; i <= N; i++) {
+                const cx = (i / N) * L;
+                const ck = fnK.evaluate({ x: cx });
+                if (isFinite(pk) && isFinite(ck) && pk * ck <= 0 && (Math.abs(pk) > 1e-9 || Math.abs(ck) > 1e-9)) {
+                    let lo = px, hi = cx, flo = pk;
+                    for (let it = 0; it < 28; it++) {
+                        const mid = 0.5 * (lo + hi), fmid = fnK.evaluate({ x: mid });
+                        if (flo * fmid <= 0) hi = mid; else { lo = mid; flo = fmid; }
+                    }
+                    const rx = 0.5 * (lo + hi);
+                    if (rx > 1e-3 && rx < L - 1e-3 && !inflections.some(z => Math.abs(z - rx) < 1e-2)) {
+                        inflections.push(rx);
+                    }
+                }
+                px = cx; pk = ck;
+            }
+
+            // Poišči ekstremni poves na [0, L]
+            let maxAbsW = 0, xAtMaxW = 0;
+            for (let i = 0; i <= 200; i++) {
+                const xv = (i / 200) * L;
+                const wv = fnW.evaluate({ x: xv });
+                if (isFinite(wv) && Math.abs(wv) > Math.abs(maxAbsW)) {
+                    maxAbsW = wv; xAtMaxW = xv;
+                }
+            }
+
+            beamState = { L, fnW, fnP, fnK, fnV, inflections, hoverX: beamState.hoverX };
+
+            resBox.style.display = 'block';
+            const inflTex = inflections.length
+                ? inflections.map(z => `x = ${z.toFixed(2)}\\text{ m}`).join(',\\; ')
+                : '\\text{ni prevoja na } (0, L)';
+            renderLatex(resBox,
+                `w_{\\text{ekstrem}} = ${maxAbsW.toFixed(4)} \\text{ pri } x = ${xAtMaxW.toFixed(2)}\\text{ m}, \\qquad \\text{Prevoji } (w''=0,\\; M=0): \\; ${inflTex}`,
+                true
+            );
+
+            stepsBox.style.display = 'block';
+            stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Veriga odvodov mehanike nosilca (Inženirski primer 5.1)</h3>';
+            [
+                { desc: '1. Poves w(x) in naklon / zasuk preseka φ(x) = w\'(x):', latex: `w(x) = ${nW.toTex()}, \\qquad \\varphi(x) = w'(x) = ${nP.toTex()}` },
+                { desc: '2. Ukrivljenost w\'\'(x) (sorazmerna momentu −M(x)/EI) – določa lego armature:', latex: `w''(x) = ${nK.toTex()} \\quad \\begin{cases} w''(x) > 0 \\;(\\cup) & \\Rightarrow \\text{nateg in armatura SPODAJ} \\\\ w''(x) < 0 \\;(\\cap) & \\Rightarrow \\text{nateg in armatura ZGORAJ} \\end{cases}` },
+                { desc: '3. Tretji in četrti odvod (sorazmerna prečni sili −V(x)/EI in obtežbi q(x)/EI):', latex: `w'''(x) = ${nV.toTex()}, \\qquad w^{(4)}(x) = ${nQ.toTex()}` }
+            ].forEach(st => {
+                const div = document.createElement('div');
+                div.className = 'step-item';
+                div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+                stepsBox.appendChild(div);
+                renderLatex(div.querySelector('.step-math'), st.latex, true);
+            });
+
+            drawBeamCanvas();
+        } catch (err) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Napaka v zapisu w(x): ${err.message}</span>`;
+        }
+    }
+
+    function drawBeamCanvas() {
+        const canvas = document.getElementById('canvas-beam');
+        if (!canvas || !beamState.fnW) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 70, padR = 26;
+        const pw = w - padL - padR;
+        const L = beamState.L;
+        const toX = (x) => padL + (x / L) * pw;
+
+        // 1. ZGORNJI PAS: Betonski prerez nosilca z avtomatskim izrisom armature
+        const beamTop = 34, beamH = 44;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(padL, beamTop, pw, beamH);
+        ctx.strokeRect(padL, beamTop, pw, beamH);
+
+        ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.fillText('Prerez AB nosilca in potrebna lega natezne armature (rdeče):', padL, 22);
+
+        // Izris rdeče armature po odsekih glede na predznak w''(x)
+        const segs = 220;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#dc2626';
+        for (let i = 0; i < segs; i++) {
+            const x1 = (i / segs) * L, x2 = ((i + 1) / segs) * L;
+            const xm = 0.5 * (x1 + x2);
+            const kVal = beamState.fnK.evaluate({ x: xm });
+            if (!isFinite(kVal) || Math.abs(kVal) < 1e-7) continue;
+            const yRebar = kVal > 0 ? (beamTop + beamH - 7) : (beamTop + 7);
+            ctx.beginPath();
+            ctx.moveTo(toX(x1), yRebar);
+            ctx.lineTo(toX(x2), yRebar);
+            ctx.stroke();
+        }
+
+        // Označitev prevojnih točk na nosilcu
+        beamState.inflections.forEach(zx => {
+            const px = toX(zx);
+            ctx.save();
+            ctx.strokeStyle = '#7c3aed';
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(px, beamTop - 6); ctx.lineTo(px, h - 22); ctx.stroke();
+            ctx.fillStyle = '#7c3aed';
+            ctx.font = 'bold 11px Consolas, monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Prevoj x=${zx.toFixed(2)}m`, px, beamTop + beamH + 14);
+            ctx.restore();
+        });
+
+        // 2. TRIJE USKLAJENI DIAGRAMI POD PREREZOM: w(x), φ(x)=w'(x), w''(x) & w'''(x)
+        const strips = [
+            { title: 'Poves w(x)', fn: beamState.fnW, color: '#2563eb', fill: 'rgba(37,99,235,0.12)', y0: 112, sh: 130 },
+            { title: "Naklon φ(x) = w'(x)", fn: beamState.fnP, color: '#0891b2', fill: 'rgba(8,145,178,0.12)', y0: 272, sh: 130 },
+            { title: "Ukrivljenost w''(x) [∝ −M]", fn: beamState.fnK, color: '#dc2626', fill: 'rgba(220,38,38,0.12)', y0: 432, sh: 130 }
+        ];
+
+        strips.forEach(st => {
+            const vals = [];
+            for (let i = 0; i <= 160; i++) {
+                const xv = (i / 160) * L;
+                const yv = st.fn.evaluate({ x: xv });
+                if (isFinite(yv)) vals.push(yv);
+            }
+            const maxAbs = Math.max(1e-6, ...vals.map(v => Math.abs(v))) * 1.2;
+            const midY = st.y0 + st.sh * 0.5;
+            const toY = (v) => midY - (v / maxAbs) * (st.sh * 0.44);
+
+            // Okvir in ničelna os diagrama
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(padL, st.y0, pw, st.sh);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(padL, st.y0, pw, st.sh);
+
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + pw, midY); ctx.stroke();
+
+            // Oznaka osi in vrednosti
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 12px Segoe UI, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(st.title, padL + 6, st.y0 + 15);
+
+            ctx.fillStyle = '#64748b';
+            ctx.font = '10px Consolas, monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`+${(maxAbs/1.2).toPrecision(3)}`, padL - 6, st.y0 + 14);
+            ctx.fillText('0', padL - 6, midY + 4);
+            ctx.fillText(`-${(maxAbs/1.2).toPrecision(3)}`, padL - 6, st.y0 + st.sh - 6);
+
+            // Šrafirana ploskev pod krivuljo
+            ctx.beginPath();
+            ctx.moveTo(padL, midY);
+            for (let i = 0; i <= 180; i++) {
+                const xv = (i / 180) * L;
+                const yv = st.fn.evaluate({ x: xv });
+                ctx.lineTo(toX(xv), toY(isFinite(yv) ? yv : 0));
+            }
+            ctx.lineTo(padL + pw, midY);
+            ctx.closePath();
+            ctx.fillStyle = st.fill;
+            ctx.fill();
+
+            // Krivulja
+            ctx.beginPath();
+            ctx.strokeStyle = st.color;
+            ctx.lineWidth = 2.6;
+            for (let i = 0; i <= 180; i++) {
+                const xv = (i / 180) * L;
+                const yv = st.fn.evaluate({ x: xv });
+                const px = toX(xv), py = toY(isFinite(yv) ? yv : 0);
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            st._toY = toY;
+        });
+
+        // Abscisna skala x [m] spodaj
+        ctx.fillStyle = '#475569';
+        ctx.font = '11px Consolas, monospace';
+        ctx.textAlign = 'center';
+        for (let i = 0; i <= 6; i++) {
+            const xv = (i / 6) * L;
+            ctx.fillText(`${Number(xv.toFixed(2))} m`, toX(xv), h - 6);
+        }
+
+        // Interaktivni kazalec čez vse diagrame
+        if (beamState.hoverX !== null) {
+            const hx = Math.max(0, Math.min(L, ((beamState.hoverX - padL) / pw) * L));
+            const px = toX(hx);
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(px, beamTop); ctx.lineTo(px, 562); ctx.stroke();
+
+            const wv = beamState.fnW.evaluate({ x: hx });
+            const pv = beamState.fnP.evaluate({ x: hx });
+            const kv = beamState.fnK.evaluate({ x: hx });
+            const vv = beamState.fnV.evaluate({ x: hx });
+
+            [ [wv, strips[0]], [pv, strips[1]], [kv, strips[2]] ].forEach(([val, st]) => {
+                if (!isFinite(val)) return;
+                ctx.beginPath();
+                ctx.arc(px, st._toY(val), 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = st.color; ctx.fill();
+            });
+
+            const rebTxt = Math.abs(kv) < 1e-7 ? 'Prevoj (M=0)' : (kv > 0 ? 'Armatura SPODAJ (∪)' : 'Armatura ZGORAJ (∩)');
+            const info = `x=${hx.toFixed(2)}m | w=${wv.toFixed(4)} | w'=${pv.toFixed(4)} | w''=${kv.toFixed(4)} | w'''=${vv.toFixed(3)} | ${rebTxt}`;
+            ctx.font = 'bold 11.5px Consolas, monospace';
+            const tw = ctx.measureText(info).width + 16;
+            const bx = Math.min(w - tw - 8, Math.max(padL, px - tw * 0.5));
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            ctx.fillRect(bx, 84, tw, 22);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.fillText(info, bx + 8, 99);
+        }
+    }
+
+    // =========================================================================
+    // ZAVIHEK 2: GLOBALNI EKSTREMI NA PRAVOKOTNIKU & LAGRANGE
+    // =========================================================================
+    let optPlotState = null;
+
+    function setOptMode(mode) {
+        optMode = mode;
+        document.getElementById('btn-mode-rect').classList.toggle('active', mode === 'rect');
+        document.getElementById('btn-mode-lag').classList.toggle('active', mode === 'lag');
+        document.getElementById('wrap-opt-g').style.display = mode === 'lag' ? 'flex' : 'none';
+        document.getElementById('lbl-opt-x').textContent = mode === 'rect' ? 'Domena x [x_min, x_max]:' : 'Okno izrisa x [x_min, x_max]:';
+        document.getElementById('lbl-opt-y').textContent = mode === 'rect' ? 'Domena y [y_min, y_max]:' : 'Okno izrisa y [y_min, y_max]:';
+        analyzeOptimization();
+    }
+
+    function loadOptPreset() {
+        const idx = document.getElementById('preset-opt').value;
+        if (idx === '' || !OPT_PRESETS[idx]) return;
+        const p = OPT_PRESETS[idx];
+        document.getElementById('opt-f').value = p.f;
+        if (p.g) document.getElementById('opt-g').value = p.g;
+        document.getElementById('opt-xmin').value = p.xmin;
+        document.getElementById('opt-xmax').value = p.xmax;
+        document.getElementById('opt-ymin').value = p.ymin;
+        document.getElementById('opt-ymax').value = p.ymax;
+        setContext(p.info);
+        setOptMode(p.mode);
+    }
+
+    function addUniqueCandidate(list, x, y, where, fnF) {
+        if (!isFinite(x) || !isFinite(y)) return;
+        const val = fnF.evaluate({ x, y });
+        if (!isFinite(val)) return;
+        const rx = Math.abs(x) < 1e-7 ? 0 : x;
+        const ry = Math.abs(y) < 1e-7 ? 0 : y;
+        if (!list.some(c => Math.hypot(c.x - rx, c.y - ry) < 1e-2)) {
+            list.push({ x: rx, y: ry, val, where });
+        }
+    }
+
+    function analyzeOptimization() {
+        const fStr = document.getElementById('opt-f').value;
+        const gStr = document.getElementById('opt-g').value;
+        let x1 = parseFloat(document.getElementById('opt-xmin').value);
+        let x2 = parseFloat(document.getElementById('opt-xmax').value);
+        let y1 = parseFloat(document.getElementById('opt-ymin').value);
+        let y2 = parseFloat(document.getElementById('opt-ymax').value);
+        if (x1 >= x2) x2 = x1 + 2;
+        if (y1 >= y2) y2 = y1 + 2;
+
+        const resBox = document.getElementById('res-opt');
+        const stepsBox = document.getElementById('steps-opt');
+        const tblWrap = document.getElementById('table-opt-wrap');
+
+        try {
+            const nF = math.parse(fStr);
+            const nFx = math.derivative(nF, 'x'), nFy = math.derivative(nF, 'y');
+            const fnF = nF.compile(), fnFx = nFx.compile(), fnFy = nFy.compile();
+
+            if (optMode === 'rect') {
+                const nFxx = math.derivative(nFx, 'x').compile();
+                const nFxy = math.derivative(nFx, 'y').compile();
+                const nFyy = math.derivative(nFy, 'y').compile();
+                const candidates = [];
+
+                // 1. Notranjost pravokotnika (2D Newtonova metoda)
+                for (let i = 1; i <= 5; i++) {
+                    for (let j = 1; j <= 5; j++) {
+                        let x = x1 + (i / 6) * (x2 - x1);
+                        let y = y1 + (j / 6) * (y2 - y1);
+                        for (let it = 0; it < 22; it++) {
+                            const gx = fnFx.evaluate({ x, y }), gy = fnFy.evaluate({ x, y });
+                            if (!isFinite(gx) || !isFinite(gy) || Math.hypot(gx, gy) < 1e-9) break;
+                            const a = nFxx.evaluate({ x, y }), b = nFxy.evaluate({ x, y }), c = nFyy.evaluate({ x, y });
+                            const det = a * c - b * b;
+                            if (Math.abs(det) < 1e-9) break;
+                            x -= (c * gx - b * gy) / det;
+                            y -= (-b * gx + a * gy) / det;
+                        }
+                        if (x > x1 + 1e-4 && x < x2 - 1e-4 && y > y1 + 1e-4 && y < y2 - 1e-4) {
+                            if (Math.hypot(fnFx.evaluate({ x, y }), fnFy.evaluate({ x, y })) < 1e-5) {
+                                addUniqueCandidate(candidates, x, y, 'Notranjost (∇f = 0)', fnF);
+                            }
+                        }
+                    }
+                }
+
+                // 2. Štiri stranice pravokotnika (1D bisekcija odvoda vzdolž roba)
+                const scanEdgeX = (fixedY, label) => {
+                    const N = 120;
+                    let px = x1, pg = fnFx.evaluate({ x: px, y: fixedY });
+                    for (let i = 1; i <= N; i++) {
+                        const cx = x1 + (i / N) * (x2 - x1);
+                        const cg = fnFx.evaluate({ x: cx, y: fixedY });
+                        if (isFinite(pg) && isFinite(cg) && pg * cg <= 0) {
+                            let lo = px, hi = cx, flo = pg;
+                            for (let it = 0; it < 25; it++) {
+                                const mid = 0.5 * (lo + hi), fmid = fnFx.evaluate({ x: mid, y: fixedY });
+                                if (flo * fmid <= 0) hi = mid; else { lo = mid; flo = fmid; }
+                            }
+                            const rx = 0.5 * (lo + hi);
+                            if (rx > x1 + 1e-4 && rx < x2 - 1e-4 && Math.abs(fnFx.evaluate({ x: rx, y: fixedY })) < 1e-4) {
+                                addUniqueCandidate(candidates, rx, fixedY, label, fnF);
+                            }
+                        }
+                        px = cx; pg = cg;
+                    }
+                };
+                const scanEdgeY = (fixedX, label) => {
+                    const N = 120;
+                    let py = y1, pg = fnFy.evaluate({ x: fixedX, y: py });
+                    for (let i = 1; i <= N; i++) {
+                        const cy = y1 + (i / N) * (y2 - y1);
+                        const cg = fnFy.evaluate({ x: fixedX, y: cy });
+                        if (isFinite(pg) && isFinite(cg) && pg * cg <= 0) {
+                            let lo = py, hi = cy, flo = pg;
+                            for (let it = 0; it < 25; it++) {
+                                const mid = 0.5 * (lo + hi), fmid = fnFy.evaluate({ x: fixedX, y: mid });
+                                if (flo * fmid <= 0) hi = mid; else { lo = mid; flo = fmid; }
+                            }
+                            const ry = 0.5 * (lo + hi);
+                            if (ry > y1 + 1e-4 && ry < y2 - 1e-4 && Math.abs(fnFy.evaluate({ x: fixedX, y: ry })) < 1e-4) {
+                                addUniqueCandidate(candidates, fixedX, ry, label, fnF);
+                            }
+                        }
+                        py = cy; pg = cg;
+                    }
+                };
+
+                scanEdgeX(y1, `Spodnji rob (y = ${y1})`);
+                scanEdgeX(y2, `Zgornji rob (y = ${y2})`);
+                scanEdgeY(x1, `Levi rob (x = ${x1})`);
+                scanEdgeY(x2, `Desni rob (x = ${x2})`);
+
+                // 3. Štiri oglišča
+                addUniqueCandidate(candidates, x1, y1, 'Oglišče', fnF);
+                addUniqueCandidate(candidates, x2, y1, 'Oglišče', fnF);
+                addUniqueCandidate(candidates, x2, y2, 'Oglišče', fnF);
+                addUniqueCandidate(candidates, x1, y2, 'Oglišče', fnF);
+
+                const minVal = Math.min(...candidates.map(c => c.val));
+                const maxVal = Math.max(...candidates.map(c => c.val));
+                candidates.forEach(c => {
+                    c.isMin = Math.abs(c.val - minVal) < 1e-5;
+                    c.isMax = Math.abs(c.val - maxVal) < 1e-5;
+                });
+
+                resBox.style.display = 'block';
+                const minsTex = candidates.filter(c => c.isMin).map(c => `(${Number(c.x.toFixed(3))}, ${Number(c.y.toFixed(3))})`).join(',\\; ');
+                const maxsTex = candidates.filter(c => c.isMax).map(c => `(${Number(c.x.toFixed(3))}, ${Number(c.y.toFixed(3))})`).join(',\\; ');
+                renderLatex(resBox,
+                    `\\min_{D} f = ${numToLatex(minVal, true)} \\text{ v } ${minsTex}, \\qquad \\max_{D} f = ${numToLatex(maxVal, true)} \\text{ v } ${maxsTex}`,
+                    true
+                );
+
+                stepsBox.style.display = 'block';
+                stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Postopek iskanja globalnih ekstremov na zaprtem območju D</h3>';
+                [
+                    { desc: '1. Stacionarne točke v notranjosti (rešitev sistema parcialnih odvodov):', latex: `f_x(x,y) = ${nFx.toTex()} = 0, \\qquad f_y(x,y) = ${nFy.toTex()} = 0` },
+                    { desc: `2. Analiza vseh 4 robnih daljic in 4 oglišč domene D = [${x1}, ${x2}] × [${y1}, ${y2}]:`, latex: `\\text{Skupaj zbranih kandidatov: } ${candidates.length} \\text{ (preglednica spodaj).}` }
+                ].forEach(st => {
+                    const div = document.createElement('div'); div.className = 'step-item';
+                    div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+                    stepsBox.appendChild(div);
+                    renderLatex(div.querySelector('.step-math'), st.latex, true);
+                });
+
+                let rowsHtml = candidates.map(c => {
+                    const cls = c.isMin ? 'row-min' : (c.isMax ? 'row-max' : '');
+                    const badge = c.isMin ? 'GLOBALNI MIN' : (c.isMax ? 'GLOBALNI MAX' : 'Kandidat');
+                    return `<tr class="${cls}"><td>(${Number(c.x.toFixed(3))}, ${Number(c.y.toFixed(3))})</td><td>${c.where}</td><td>${Number(c.val.toFixed(5))}</td><td>${badge}</td></tr>`;
+                }).join('');
+                tblWrap.innerHTML = `<table class="cand-table"><thead><tr><th>Točka (x, y)</th><th>Položaj na domeni</th><th>Vrednost f(x, y)</th><th>Klasifikacija</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+
+                optPlotState = { mode: 'rect', fnF, x1, x2, y1, y2, candidates };
+                drawOptCanvas();
+            } else {
+                // NAČIN B: VEZANI EKSTREMI (LAGRANGEEVI MULTIPLIKATORJI)
+                const nG = math.parse(gStr);
+                const nGx = math.derivative(nG, 'x'), nGy = math.derivative(nG, 'y');
+                const fnG = nG.compile(), fnGx = nGx.compile(), fnGy = nGy.compile();
+
+                // Pogoj vzporednosti gradientov: F1(x,y) = fx*gy - fy*gx = 0 in F2(x,y) = g(x,y) = 0
+                const F1 = (x, y) => fnFx.evaluate({ x, y }) * fnGy.evaluate({ x, y }) - fnFy.evaluate({ x, y }) * fnGx.evaluate({ x, y });
+                const F2 = (x, y) => fnG.evaluate({ x, y });
+
+                // Poiščemo preseke krivulje g(x,y)=0 in mesta, kjer F1 spremeni predznak
+                const GN = 55;
+                const seeds = [];
+                for (let i = 0; i <= GN; i++) {
+                    for (let j = 0; j <= GN; j++) {
+                        const sx = x1 + (i / GN) * (x2 - x1);
+                        const sy = y1 + (j / GN) * (y2 - y1);
+                        const gv = F2(sx, sy);
+                        const scaleG = Math.hypot(fnGx.evaluate({ x: sx, y: sy }), fnGy.evaluate({ x: sx, y: sy })) + 1;
+                        if (Math.abs(gv) / scaleG < Math.max(x2 - x1, y2 - y1) / GN * 1.5) {
+                            seeds.push([sx, sy]);
+                        }
+                    }
+                }
+
+                const solutions = [];
+                seeds.forEach(([sx, sy]) => {
+                    let x = sx, y = sy;
+                    const h = 1e-6;
+                    for (let it = 0; it < 24; it++) {
+                        const r1 = F1(x, y), r2 = F2(x, y);
+                        if (!isFinite(r1) || !isFinite(r2)) break;
+                        if (Math.abs(r1) < 1e-8 && Math.abs(r2) < 1e-9) break;
+                        const j11 = (F1(x + h, y) - F1(x - h, y)) / (2 * h);
+                        const j12 = (F1(x, y + h) - F1(x, y - h)) / (2 * h);
+                        const j21 = fnGx.evaluate({ x, y });
+                        const j22 = fnGy.evaluate({ x, y });
+                        const det = j11 * j22 - j12 * j21;
+                        if (Math.abs(det) < 1e-11) break;
+                        x -= (j22 * r1 - j12 * r2) / det;
+                        y -= (-j21 * r1 + j11 * r2) / det;
+                    }
+                    if (x >= x1 - 1e-3 && x <= x2 + 1e-3 && y >= y1 - 1e-3 && y <= y2 + 1e-3) {
+                        if (Math.abs(F1(x, y)) < 1e-4 && Math.abs(F2(x, y)) < 1e-5) {
+                            const gx = fnGx.evaluate({ x, y }), gy = fnGy.evaluate({ x, y });
+                            const fx = fnFx.evaluate({ x, y }), fy = fnFy.evaluate({ x, y });
+                            const lam = Math.abs(gx) >= Math.abs(gy) ? (fx / gx) : (fy / gy);
+                            const val = fnF.evaluate({ x, y });
+                            if (isFinite(val) && isFinite(lam) && !solutions.some(s => Math.hypot(s.x - x, s.y - y) < 1e-2)) {
+                                solutions.push({ x, y, lam, val, fx, fy, gx, gy });
+                            }
+                        }
+                    }
+                });
+
+                resBox.style.display = 'block';
+                if (solutions.length > 0) {
+                    const minV = Math.min(...solutions.map(s => s.val));
+                    const maxV = Math.max(...solutions.map(s => s.val));
+                    solutions.forEach(s => {
+                        s.isMin = Math.abs(s.val - minV) < 1e-4;
+                        s.isMax = Math.abs(s.val - maxV) < 1e-4;
+                    });
+                    const solTex = solutions.map(s =>
+                        `(${Number(s.x.toFixed(3))},\\; ${Number(s.y.toFixed(3))}) \\;[f=${Number(s.val.toFixed(3))},\\; \\lambda=${Number(s.lam.toFixed(3))}]`
+                    ).join(', \\quad ');
+                    renderLatex(resBox, `\\text{Vezani ekstremi na } g(x,y)=0: \\quad ${solTex}`, true);
+                } else {
+                    resBox.innerHTML = '<strong>V izbranem oknu ni najdenih stacionarnih točk vezanega ekstrema (preverite mejni obseg okna x in y).</strong>';
+                }
+
+                stepsBox.style.display = 'block';
+                stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Metoda Lagrangeevih multiplikatorjev (Poglavje 5.2.8)</h3>';
+                [
+                    { desc: '1. Zapis Lagrangeeve funkcije L(x, y, λ) = f(x, y) − λ·g(x, y):', latex: `\\mathcal{L}(x,y,\\lambda) = ${nF.toTex()} - \\lambda\\left(${nG.toTex()}\\right)` },
+                    { desc: '2. Sistem treh enačb (vzporednost gradientov ∇f = λ·∇g in pogoj g = 0):', latex: `\\begin{cases} \\mathcal{L}_x = ${nFx.toTex()} - \\lambda\\left(${nGx.toTex()}\\right) = 0 \\\\ \\mathcal{L}_y = ${nFy.toTex()} - \\lambda\\left(${nGy.toTex()}\\right) = 0 \\\\ g(x,y) = ${nG.toTex()} = 0 \\end{cases}` }
+                ].forEach(st => {
+                    const div = document.createElement('div'); div.className = 'step-item';
+                    div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+                    stepsBox.appendChild(div);
+                    renderLatex(div.querySelector('.step-math'), st.latex, true);
+                });
+
+                if (solutions.length) {
+                    const rows = solutions.map(s => {
+                        const cls = (s.isMax && !s.isMin) ? 'row-max' : (s.isMin && !s.isMax ? 'row-min' : 'row-max');
+                        const lbl = solutions.length === 1 ? 'Vezani ekstrem' : (s.isMax ? 'VEZANI MAX' : (s.isMin ? 'VEZANI MIN' : 'Stac. točka'));
+                        return `<tr class="${cls}"><td>(${s.x.toFixed(4)}, ${s.y.toFixed(4)})</td><td>λ = ${s.lam.toFixed(4)}</td><td>${s.val.toFixed(4)}</td><td>${lbl}</td></tr>`;
+                    }).join('');
+                    tblWrap.innerHTML = `<table class="cand-table"><thead><tr><th>Točka dotika (x, y)</th><th>Multiplikator λ</th><th>Vrednost f(x, y)</th><th>Vrsta</th></tr></thead><tbody>${rows}</tbody></table>`;
+                } else {
+                    tblWrap.innerHTML = '';
+                }
+
+                optPlotState = { mode: 'lag', fnF, fnG, x1, x2, y1, y2, solutions };
+                drawOptCanvas();
+            }
+        } catch (err) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Napaka v zapisu: ${err.message}</span>`;
+        }
+    }
+
+    // Pomožna funkcija za izris nivojnic funkcije fn(x,y) = level (Marching Squares)
+    function strokeIsoLine(ctx, grid, x1, x2, y1, y2, level, toX, toY) {
+        const N = grid.length - 1;
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+            const ya = y1 + (i / N) * (y2 - y1), yb = y1 + ((i + 1) / N) * (y2 - y1);
+            for (let j = 0; j < N; j++) {
+                const xa = x1 + (j / N) * (x2 - x1), xb = x1 + ((j + 1) / N) * (x2 - x1);
+                const v00 = grid[i][j], v10 = grid[i][j+1], v11 = grid[i+1][j+1], v01 = grid[i+1][j];
+                if (!isFinite(v00) || !isFinite(v10) || !isFinite(v11) || !isFinite(v01)) continue;
+
+                const pts = [];
+                const interp = (ax, ay, av, bx, by, bv) => {
+                    if ((av <= level && bv > level) || (bv <= level && av > level)) {
+                        const t = (level - av) / (bv - av);
+                        pts.push([ax + t * (bx - ax), ay + t * (by - ay)]);
+                    }
+                };
+                interp(xa, ya, v00, xb, ya, v10);
+                interp(xb, ya, v10, xb, yb, v11);
+                interp(xb, yb, v11, xa, yb, v01);
+                interp(xa, yb, v01, xa, ya, v00);
+                if (pts.length >= 2) {
+                    ctx.moveTo(toX(pts[0][0]), toY(pts[0][1]));
+                    ctx.lineTo(toX(pts[1][0]), toY(pts[1][1]));
+                }
+            }
+        }
+        ctx.stroke();
+    }
+
+    function drawOptCanvas() {
+        const canvas = document.getElementById('canvas-opt');
+        if (!canvas || !optPlotState) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 56, padR = 28, padT = 26, padB = 38;
+        const pw = w - padL - padR, ph = h - padT - padB;
+
+        const { x1, x2, y1, y2, fnF } = optPlotState;
+        const padX = optPlotState.mode === 'rect' ? 0.14 * (x2 - x1) : 0;
+        const padY = optPlotState.mode === 'rect' ? 0.14 * (y2 - y1) : 0;
+        const vx1 = x1 - padX, vx2 = x2 + padX, vy1 = y1 - padY, vy2 = y2 + padY;
+
+        const toX = (x) => padL + ((x - vx1) / (vx2 - vx1)) * pw;
+        const toY = (y) => padT + ph - ((y - vy1) / (vy2 - vy1)) * ph;
+
+        // Vzorčenje polja f(x, y)
+        const N = 72;
+        const fGrid = [];
+        let fMin = Infinity, fMax = -Infinity;
+        for (let i = 0; i <= N; i++) {
+            const yv = vy1 + (i / N) * (vy2 - vy1);
+            const row = [];
+            for (let j = 0; j <= N; j++) {
+                const xv = vx1 + (j / N) * (vx2 - vx1);
+                const val = fnF.evaluate({ x: xv, y: yv });
+                row.push(val);
+                if (isFinite(val)) {
+                    const insideDom = xv >= x1 && xv <= x2 && yv >= y1 && yv <= y2;
+                    if (insideDom) { fMin = Math.min(fMin, val); fMax = Math.max(fMax, val); }
+                }
+            }
+            fGrid.push(row);
+        }
+        if (!isFinite(fMin)) { fMin = -1; fMax = 1; }
+
+        // Barvni zemljevid (heatmap) znotraj domene [x1, x2] × [y1, y2]
+        const cellW = (toX(x2) - toX(x1)) / 50, cellH = (toY(y1) - toY(y2)) / 50;
+        for (let i = 0; i < 50; i++) {
+            const yc = y1 + (i + 0.5) / 50 * (y2 - y1);
+            for (let j = 0; j < 50; j++) {
+                const xc = x1 + (j + 0.5) / 50 * (x2 - x1);
+                const val = fnF.evaluate({ x: xc, y: yc });
+                if (!isFinite(val)) continue;
+                const t = Math.max(0, Math.min(1, (val - fMin) / Math.max(1e-6, fMax - fMin)));
+                const r = Math.round(224 - t * 30), g = Math.round(242 - t * 45), b = Math.round(254 - t * 110);
+                ctx.fillStyle = `rgb(${r},${g},${b})`;
+                ctx.fillRect(toX(x1) + j * cellW, toY(y2) + (49 - i) * cellH, cellW + 0.8, cellH + 0.8);
+            }
+        }
+
+        // Nivojnice f(x, y)
+        ctx.strokeStyle = 'rgba(30, 58, 138, 0.28)';
+        ctx.lineWidth = 1;
+        for (let k = 1; k <= 10; k++) {
+            const lev = fMin + (k / 11) * (fMax - fMin);
+            strokeIsoLine(ctx, fGrid, vx1, vx2, vy1, vy2, lev, toX, toY);
+        }
+
+        if (optPlotState.mode === 'rect') {
+            // Odebeljen rob pravokotnika D
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.6;
+            ctx.strokeRect(toX(x1), toY(y2), toX(x2) - toX(x1), toY(y1) - toY(y2));
+
+            // Izris vseh kandidatov (kot na skici str. 115)
+            optPlotState.candidates.forEach(c => {
+                const px = toX(c.x), py = toY(c.y);
+                const col = c.isMin ? '#dc2626' : (c.isMax ? '#16a34a' : '#2563eb');
+                const rad = (c.isMin || c.isMax) ? 7.5 : 5;
+                ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2);
+                ctx.fillStyle = col; ctx.fill();
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+                const tag = c.isMin ? `Min (${Number(c.val.toFixed(2))})` : (c.isMax ? `Max (${Number(c.val.toFixed(2))})` : `${Number(c.val.toFixed(2))}`);
+                ctx.font = (c.isMin || c.isMax) ? 'bold 12.5px Segoe UI, sans-serif' : '600 11.5px Consolas, monospace';
+                ctx.fillStyle = col;
+                ctx.textAlign = 'center';
+                ctx.fillText(tag, px, py - 11);
+            });
+        } else {
+            // Izris nivojnic f(x,y) točno skozi najdene vezane ekstreme (črtkano, prikaz dotika!)
+            optPlotState.solutions.forEach(s => {
+                ctx.save();
+                ctx.strokeStyle = s.isMax ? '#15803d' : '#b91c1c';
+                ctx.setLineDash([6, 4]);
+                ctx.lineWidth = 2;
+                strokeIsoLine(ctx, fGrid, vx1, vx2, vy1, vy2, s.val, toX, toY);
+                ctx.restore();
+            });
+
+            // Izris pogojne krivulje g(x, y) = 0
+            const gGrid = [];
+            for (let i = 0; i <= N; i++) {
+                const yv = vy1 + (i / N) * (vy2 - vy1);
+                const row = [];
+                for (let j = 0; j <= N; j++) {
+                    const xv = vx1 + (j / N) * (vx2 - vx1);
+                    row.push(optPlotState.fnG.evaluate({ x: xv, y: yv }));
+                }
+                gGrid.push(row);
+            }
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3.2;
+            strokeIsoLine(ctx, gGrid, vx1, vx2, vy1, vy2, 0, toX, toY);
+
+            // Točke dotika in vzporedna vektorja gradientov ∇f in ∇g
+            optPlotState.solutions.forEach((s, idx) => {
+                const px = toX(s.x), py = toY(s.y);
+                const nF = Math.hypot(s.fx, s.fy) || 1;
+                const dx = (s.fx / nF) * 34, dy = -(s.fy / nF) * 34;
+
+                // Puščica gradienta ∇f
+                ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2.4;
+                ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dx, py + dy); ctx.stroke();
+
+                const col = s.isMax ? '#16a34a' : '#dc2626';
+                ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2);
+                ctx.fillStyle = col; ctx.fill();
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.font = 'bold 12px Segoe UI, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'left';
+                ctx.fillText(`T_${idx+1}(${Number(s.x.toFixed(2))}, ${Number(s.y.toFixed(2))}) → f=${Number(s.val.toFixed(2))}`, px + 10, py - 8);
+            });
+        }
+
+        // Osi in oznake okvirja
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+        ctx.strokeRect(padL, padT, pw, ph);
+        ctx.fillStyle = '#475569'; ctx.font = '11px Consolas, monospace';
+        for (let k = 0; k <= 4; k++) {
+            const xv = vx1 + (k / 4) * (vx2 - vx1);
+            ctx.textAlign = 'center';
+            ctx.fillText(Number(xv.toFixed(2)).toString(), toX(xv), padT + ph + 16);
+            const yv = vy1 + (k / 4) * (vy2 - vy1);
+            ctx.textAlign = 'right';
+            ctx.fillText(Number(yv.toFixed(2)).toString(), padL - 7, toY(yv) + 4);
+        }
+    }
+
+    // =========================================================================
+    // ZAVIHEK 3: NARAVNI KUBIČNI ZLEPKI (SPLINES) Z VLEČENJEM TOČK
+    // =========================================================================
+    let splinePts = [[0, 1], [2, 3.2], [4.5, 1.5], [7, 3.8]];
+    let splineSegs = [];
+    let dragPtIdx = -1;
+    let splineBounds = { xMin: -0.5, xMax: 7.5, yMin: -0.5, yMax: 4.5 };
+
+    function loadSplinePreset() {
+        const idx = document.getElementById('preset-spline').value;
+        if (idx === '' || !SPLINE_PRESETS[idx]) return;
+        const p = SPLINE_PRESETS[idx];
+        splinePts = p.pts.map(pt => [...pt]);
+        setContext(p.info);
+        renderSplineInputs();
+        solveAndDrawSpline(true);
+    }
+
+    function renderSplineInputs() {
+        const bar = document.getElementById('spline-points-bar');
+        bar.innerHTML = '<strong style="font-size:0.88rem; color:#1e293b;">Vozlišča trase T_i(x, y):</strong>';
+        splinePts.forEach((pt, idx) => {
+            const pill = document.createElement('div');
+            pill.className = 'pt-pill';
+            pill.innerHTML = `
+                <strong>T<sub>${idx}</sub>:</strong>
+                <input type="number" step="0.2" value="${Number(pt[0].toFixed(2))}" onchange="updateSplinePt(${idx}, 0, this.value)">
+                <input type="number" step="0.2" value="${Number(pt[1].toFixed(2))}" onchange="updateSplinePt(${idx}, 1, this.value)">
+            `;
+            bar.appendChild(pill);
+        });
+    }
+
+    function updateSplinePt(idx, coord, val) {
+        splinePts[idx][coord] = parseFloat(val) || 0;
+        splinePts.sort((a, b) => a[0] - b[0]);
+        for (let i = 1; i < splinePts.length; i++) {
+            if (splinePts[i][0] <= splinePts[i-1][0] + 0.05) splinePts[i][0] = splinePts[i-1][0] + 0.2;
+        }
+        renderSplineInputs();
+        solveAndDrawSpline(true);
+    }
+
+    function addSplinePoint() {
+        if (splinePts.length >= 7) return;
+        const last = splinePts[splinePts.length - 1];
+        splinePts.push([Number((last[0] + 2).toFixed(1)), Number((last[1] + (splinePts.length % 2 ? -1.2 : 1.2)).toFixed(1))]);
+        renderSplineInputs();
+        solveAndDrawSpline(true);
+    }
+
+    function removeSplinePoint() {
+        if (splinePts.length <= 3) return;
+        splinePts.pop();
+        renderSplineInputs();
+        solveAndDrawSpline(true);
+    }
+
+    // Reševanje tridiagonalnega sistema za naravni kubični zlepek (S''(x_0) = S''(x_{n-1}) = 0)
+    function computeNaturalSpline(pts) {
+        const n = pts.length - 1;
+        const h = [], alpha = [0];
+        for (let i = 0; i < n; i++) h.push(Math.max(1e-4, pts[i+1][0] - pts[i][0]));
+        for (let i = 1; i < n; i++) {
+            alpha.push((3 / h[i]) * (pts[i+1][1] - pts[i][1]) - (3 / h[i-1]) * (pts[i][1] - pts[i-1][1]));
+        }
+
+        const l = [1], mu = [0], z = [0];
+        for (let i = 1; i < n; i++) {
+            l.push(2 * (pts[i+1][0] - pts[i-1][0]) - h[i-1] * mu[i-1]);
+            mu.push(h[i] / l[i]);
+            z.push((alpha[i] - h[i-1] * z[i-1]) / l[i]);
+        }
+        l.push(1); z.push(0);
+
+        const c = Array(n + 1).fill(0), b = Array(n).fill(0), d = Array(n).fill(0);
+        for (let j = n - 1; j >= 0; j--) {
+            c[j] = z[j] - mu[j] * c[j+1];
+            b[j] = (pts[j+1][1] - pts[j][1]) / h[j] - h[j] * (c[j+1] + 2 * c[j]) / 3;
+            d[j] = (c[j+1] - c[j]) / (3 * h[j]);
+        }
+
+        const segs = [];
+        for (let i = 0; i < n; i++) {
+            segs.push({ x0: pts[i][0], x1: pts[i+1][0], a: pts[i][1], b: b[i], c: c[i], d: d[i] });
+        }
+        return segs;
+    }
+
+    function solveAndDrawSpline(recalcBounds = false) {
+        splineSegs = computeNaturalSpline(splinePts);
+
+        if (recalcBounds || !splineBounds) {
+            const xs = splinePts.map(p => p[0]), ys = splinePts.map(p => p[1]);
+            const xSp = Math.max(2, Math.max(...xs) - Math.min(...xs));
+            const ySp = Math.max(2, Math.max(...ys) - Math.min(...ys));
+            splineBounds = {
+                xMin: Math.min(...xs) - 0.1 * xSp,
+                xMax: Math.max(...xs) + 0.1 * xSp,
+                yMin: Math.min(...ys) - 0.4 * ySp,
+                yMax: Math.max(...ys) + 0.4 * ySp
+            };
+        }
+
+        const resBox = document.getElementById('res-spline');
+        const stepsBox = document.getElementById('steps-spline');
+        resBox.style.display = 'block';
+
+        const polyLines = splineSegs.map((s, i) => {
+            const dx = s.x0 >= 0 ? `(x - ${Number(s.x0.toFixed(2))})` : `(x + ${Number(Math.abs(s.x0).toFixed(2))})`;
+            const fmtC = (v, pow) => {
+                if (Math.abs(v) < 1e-6) return '';
+                const sgn = v >= 0 ? ' + ' : ' - ';
+                return `${sgn}${Math.abs(v).toFixed(3)}${dx}${pow > 1 ? '^' + pow : ''}`;
+            };
+            return `S_{${i+1}}(x) &= ${s.a.toFixed(3)}${fmtC(s.b, 1)}${fmtC(s.c, 2)}${fmtC(s.d, 3)}, \\quad x \\in [${s.x0.toFixed(2)},\\; ${s.x1.toFixed(2)}]`;
+        }).join(' \\\\ ');
+
+        renderLatex(resBox, `\\begin{aligned} ${polyLines} \\end{aligned}`, true);
+
+        // Preverjanje zveznosti v prvem notranjem stiku T_1
+        const s0 = splineSegs[0], s1 = splineSegs[1];
+        const h0 = s0.x1 - s0.x0;
+        const slope1 = s0.b + 2 * s0.c * h0 + 3 * s0.d * h0 * h0;
+        const curv1 = 2 * s0.c + 6 * s0.d * h0;
+
+        stepsBox.style.display = 'block';
+        stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Pogoji gladkega stika v notranjih vozliščih (C² zveznost)</h3>';
+        const div = document.createElement('div');
+        div.className = 'step-item';
+        div.innerHTML = `<div class="step-desc">Preverjanje ujemanja v stiku T₁ (x = ${s1.x0.toFixed(2)}):</div><div class="step-math"></div>`;
+        stepsBox.appendChild(div);
+        renderLatex(div.querySelector('.step-math'),
+            `S_1(T_1) = S_2(T_1) = ${s1.a.toFixed(3)}, \\qquad S'_1(T_1) = S'_2(T_1) = ${slope1.toFixed(3)}, \\qquad S''_1(T_1) = S''_2(T_1) = ${curv1.toFixed(3)}`,
+            true
+        );
+
+        drawSplineCanvas();
+    }
+
+    function drawSplineCanvas() {
+        const canvas = document.getElementById('canvas-spline');
+        if (!canvas || !splineSegs.length) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 56, padR = 24, topY = 24, topH = h * 0.60;
+        const botY = topY + topH + 28, botH = h - botY - 28;
+        const pw = w - padL - padR;
+
+        const { xMin, xMax, yMin, yMax } = splineBounds;
+        const toX = (x) => padL + ((x - xMin) / (xMax - xMin)) * pw;
+        const toY = (y) => topY + topH - ((y - yMin) / (yMax - yMin)) * topH;
+
+        // Zgornje polje: Trasa S(x)
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(padL, topY, pw, topH);
+        ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(padL, topY, pw, topH);
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('Kubični zlepek S(x) proti lomljeni črti (povlecite točke T_i z miško):', padL + 8, topY + 17);
+
+        // Črtkana lomljenka (oster prehod brez zlepka)
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([5, 5]); ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        splinePts.forEach((p, idx) => {
+            if (idx === 0) ctx.moveTo(toX(p[0]), toY(p[1]));
+            else ctx.lineTo(toX(p[0]), toY(p[1]));
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Barvni odseki kubičnega zlepka S_i(x)
+        const colors = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#dc2626'];
+        let maxCurv = 1e-3;
+        splineSegs.forEach((s, idx) => {
+            ctx.strokeStyle = colors[idx % colors.length];
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            for (let k = 0; k <= 60; k++) {
+                const xv = s.x0 + (k / 60) * (s.x1 - s.x0);
+                const dx = xv - s.x0;
+                const yv = s.a + s.b * dx + s.c * dx * dx + s.d * dx * dx * dx;
+                const c2 = Math.abs(2 * s.c + 6 * s.d * dx);
+                if (c2 > maxCurv) maxCurv = c2;
+                if (k === 0) ctx.moveTo(toX(xv), toY(yv));
+                else ctx.lineTo(toX(xv), toY(yv));
+            }
+            ctx.stroke();
+        });
+
+        // Kontrolne točke T_i
+        splinePts.forEach((p, idx) => {
+            const px = toX(p[0]), py = toY(p[1]);
+            ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626'; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`T_${idx}`, px, py - 11);
+        });
+
+        // Spodnje polje: Zvezni drugi odvod (ukrivljenost S''(x))
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(padL, botY, pw, botH);
+        ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(padL, botY, pw, botH);
+        const midBot = botY + botH * 0.5;
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(padL, midBot); ctx.lineTo(padL + pw, midBot); ctx.stroke();
+
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText("Zvezna ukrivljenost ceste S''(x) (brez skokov v vozliščih):", padL + 8, botY + 16);
+
+        const toBotY = (cVal) => midBot - (cVal / (maxCurv * 1.2)) * (botH * 0.42);
+        splineSegs.forEach((s, idx) => {
+            ctx.strokeStyle = colors[idx % colors.length];
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const cStart = 2 * s.c;
+            const cEnd = 2 * s.c + 6 * s.d * (s.x1 - s.x0);
+            ctx.moveTo(toX(s.x0), toBotY(cStart));
+            ctx.lineTo(toX(s.x1), toBotY(cEnd));
+            ctx.stroke();
+        });
+    }
+
+    // Interaktivno vlečenje točk zlepka in sledenje nosilca
+    function bindAllInteractions() {
+        const bCanv = document.getElementById('canvas-beam');
+        bCanv.addEventListener('mousemove', e => {
+            beamState.hoverX = e.clientX - bCanv.getBoundingClientRect().left;
+            drawBeamCanvas();
+        });
+        bCanv.addEventListener('mouseleave', () => { beamState.hoverX = null; drawBeamCanvas(); });
+
+        const sCanv = document.getElementById('canvas-spline');
+        const getPointer = (ev) => {
+            const r = sCanv.getBoundingClientRect();
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            return { mx: clientX - r.left, my: clientY - r.top, w: r.width, h: r.height };
+        };
+
+        const startDrag = (ev) => {
+            const { mx, my, w, h } = getPointer(ev);
+            const padL = 56, padR = 24, topY = 24, topH = h * 0.60, pw = w - padL - padR;
+            const { xMin, xMax, yMin, yMax } = splineBounds;
+            dragPtIdx = -1;
+            splinePts.forEach((p, idx) => {
+                const px = padL + ((p[0] - xMin) / (xMax - xMin)) * pw;
+                const py = topY + topH - ((p[1] - yMin) / (yMax - yMin)) * topH;
+                if (Math.hypot(mx - px, my - py) < 18) dragPtIdx = idx;
+            });
+        };
+
+        const moveDrag = (ev) => {
+            if (dragPtIdx < 0) return;
+            if (ev.cancelable) ev.preventDefault();
+            const { mx, my, w, h } = getPointer(ev);
+            const padL = 56, padR = 24, topY = 24, topH = h * 0.60, pw = w - padL - padR;
+            const { xMin, xMax, yMin, yMax } = splineBounds;
+
+            let nx = xMin + ((mx - padL) / pw) * (xMax - xMin);
+            let ny = yMin + ((topY + topH - my) / topH) * (yMax - yMin);
+
+            // Ohrani vrstni red x koordinat med sosednjima točkama
+            const minX = dragPtIdx > 0 ? splinePts[dragPtIdx - 1][0] + 0.25 : xMin;
+            const maxX = dragPtIdx < splinePts.length - 1 ? splinePts[dragPtIdx + 1][0] - 0.25 : xMax;
+            nx = Math.max(minX, Math.min(maxX, nx));
+            ny = Math.max(yMin, Math.min(yMax, ny));
+
+            splinePts[dragPtIdx] = [Number(nx.toFixed(2)), Number(ny.toFixed(2))];
+            renderSplineInputs();
+            solveAndDrawSpline(false);
+        };
+
+        sCanv.addEventListener('mousedown', startDrag);
+        window.addEventListener('mousemove', moveDrag);
+        window.addEventListener('mouseup', () => { dragPtIdx = -1; });
+        sCanv.addEventListener('touchstart', startDrag, { passive: true });
+        sCanv.addEventListener('touchmove', moveDrag, { passive: false });
+        window.addEventListener('touchend', () => { dragPtIdx = -1; });
+    }
+
+    function generateShareQr() {
+        if (typeof showQrForParams !== 'function') return;
+        if (activeTab === 'beam') {
+            showQrForParams({ tab: 'beam', w: document.getElementById('beam-w').value, L: document.getElementById('beam-L').value });
+        } else if (activeTab === 'opt') {
+            showQrForParams({
+                tab: 'opt', mode: optMode,
+                f: document.getElementById('opt-f').value,
+                g: document.getElementById('opt-g').value,
+                x1: document.getElementById('opt-xmin').value,
+                x2: document.getElementById('opt-xmax').value,
+                y1: document.getElementById('opt-ymin').value,
+                y2: document.getElementById('opt-ymax').value
+            });
+        } else {
+            showQrForParams({ tab: 'spline', pts: JSON.stringify(splinePts) });
+        }
+    }
+
+    window.addEventListener('resize', () => {
+        if (activeTab === 'beam') drawBeamCanvas();
+        else if (activeTab === 'opt') drawOptCanvas();
+        else drawSplineCanvas();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        // Napolni spustne sezname
+        const fillSel = (id, list) => {
+            const sel = document.getElementById(id);
+            sel.innerHTML = '<option value="">-- Izberi primer --</option>';
+            list.forEach((p, i) => {
+                const o = document.createElement('option');
+                o.value = i; o.textContent = p.name; sel.appendChild(o);
+            });
+        };
+        fillSel('preset-beam', BEAM_PRESETS);
+        fillSel('preset-opt', OPT_PRESETS);
+        fillSel('preset-spline', SPLINE_PRESETS);
+
+        renderSplineInputs();
+        bindAllInteractions();
+
+        const params = getQueryParams();
+        if (params.tab === 'opt') {
+            if (params.f) document.getElementById('opt-f').value = params.f;
+            if (params.g) document.getElementById('opt-g').value = params.g;
+            if (params.x1) document.getElementById('opt-xmin').value = params.x1;
+            if (params.x2) document.getElementById('opt-xmax').value = params.x2;
+            if (params.y1) document.getElementById('opt-ymin').value = params.y1;
+            if (params.y2) document.getElementById('opt-ymax').value = params.y2;
+            switchTab('opt');
+            setOptMode(params.mode === 'lag' ? 'lag' : 'rect');
+        } else if (params.tab === 'spline') {
+            if (params.pts) { try { splinePts = JSON.parse(params.pts); renderSplineInputs(); } catch (e) {} }
+            switchTab('spline');
+            solveAndDrawSpline(true);
+        } else if (params.tab === 'beam' && params.w) {
+            document.getElementById('beam-w').value = params.w;
+            if (params.L) document.getElementById('beam-L').value = params.L;
+            analyzeBeam();
+        } else {
+            document.getElementById('preset-opt').value = '0';
+            document.getElementById('preset-spline').value = '0';
+            document.getElementById('preset-beam').value = '1';
+            loadBeamPreset();
+        }
+    });
+</script>
+</body>
+</html>

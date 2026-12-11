@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vektorski vizualizator – VŠGI Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .vec-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 24px; align-items: start; }
+        .vec-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+        .vec-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; font-size: 0.95rem; }
+        .vec-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+        .vec-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .vec-inputs div { display: flex; align-items: center; gap: 4px; }
+        .vec-inputs span { font-size: 0.85rem; color: #64748b; font-weight: 600; }
+        .vec-inputs input { width: 100%; text-align: center; font-family: 'Consolas', monospace; font-weight: 600; }
+        .canvas-wrap { width: 100%; height: 500px; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; background: #0f172a; position: relative; }
+        #vec-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+        #vec-canvas:active { cursor: grabbing; }
+        .canvas-reset { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.15); color: #f8fafc; border: 1px solid rgba(255,255,255,0.3); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer; }
+        .canvas-reset:hover { background: rgba(255,255,255,0.28); }
+        .plot-hint { font-size: 0.85rem; color: #64748b; text-align: center; margin-top: 8px; }
+        .op-btn-active { outline: 3px solid #93c5fd; background: #1e3a8a !important; }
+        @media (max-width: 900px) { .vec-layout { grid-template-columns: 1fr; } .canvas-wrap { height: 400px; } }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Vektorji v ravnini in prostoru (2D / 3D vizualizator)</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <div class="toolbar" style="margin-top:16px;">
+            <div class="field" style="flex: 2; min-width: 250px;">
+                <label>Primeri iz skripte (Poglavje 2.1 – 2.2 in 3.3.3):</label>
+                <select id="preset-select" onchange="applyPreset()">
+                    <option value="">-- Izberi primer iz skripte --</option>
+                    <optgroup label="Inženirski primeri iz skripte (VŠGI Kranj)">
+                        <option value="ing21">Inž. primer 2.1 (str. 24): Valjar na klančini d=(4,0,3), G=(0,0,−100) → −60 kN</option>
+                        <option value="ing22">Inž. primer 2.2 (str. 26): Moment sile M = r × F, r=(2,4,0), F=(10,0,−5)</option>
+                        <option value="ing23">Inž. primer 2.3 (str. 28): Volumen izkopa (tetraeder V = 6.5 m³)</option>
+                        <option value="ing311">Inž. primer 3.11 (str. 71): Opravljeno delo žerjava W = F · s = 60 kJ</option>
+                        <option value="ing312">Inž. primer 3.12 (str. 72): 2D projekcija valjarja na klančino d=[4,3], G=[0,−100]</option>
+                        <option value="vaja10">Vaja 10 (str. 44): Projekcija sile F=(4,−2,5) vzdolž droga d=(1,2,2)</option>
+                    </optgroup>
+                    <optgroup label="Šolski primeri iz skripte">
+                        <option value="pr28">Primer 2.8 (str. 25): Ploščina trikotnika a=(1,0,2), b=(2,2,−1) → 3√5 / 2</option>
+                        <option value="pr29">Primer 2.9 (str. 27): Volumen piramide (tetraedra) → V = 7/6</option>
+                        <option value="vaja2">Vaja 2c (str. 43): Kot med vektorjema u=(2,−1,3) in v=(1,2,−1) → 109.1°</option>
+                        <option value="par Forces">Sestavljanje sil po pravilu paralelograma (a + b)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>Prostor:</label>
+                <select id="dim-mode" onchange="toggleDimension()">
+                    <option value="3" selected>3D prostor (ℝ³)</option>
+                    <option value="2">2D ravnina (ℝ²)</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>Zapis števil:</label>
+                <label style="display:flex; align-items:center; gap:6px; height:38px; color:#1e293b; cursor:pointer;">
+                    <input type="checkbox" id="use-fractions" checked onchange="runOp(currentOp)"> Točni ulomki
+                </label>
+            </div>
+
+            <div class="field">
+                <label>Hitri vnos:</label>
+                <button class="btn btn-outline" onclick="randomizeVectors()">🎲 Naključni</button>
+            </div>
+        </div>
+
+        <div id="context-box" class="eng-context"></div>
+
+        <div class="vec-layout">
+            <div>
+                <div class="vec-card">
+                    <div class="vec-card-header">
+                        <span><span class="vec-dot" style="background:#ef4444;"></span>Vektor a <small style="color:#64748b; font-weight:400;">(smer klančine d / ročica r)</small></span>
+                        <small id="norm-a" style="color:#64748b; font-family:monospace;"></small>
+                    </div>
+                    <div class="vec-inputs">
+                        <div><span>x:</span><input type="number" id="ax" value="2" step="any" oninput="onInputChange()"></div>
+                        <div><span>y:</span><input type="number" id="ay" value="4" step="any" oninput="onInputChange()"></div>
+                        <div><span>z:</span><input type="number" id="az" value="0" step="any" class="z-coord" oninput="onInputChange()"></div>
+                    </div>
+                </div>
+
+                <div class="vec-card">
+                    <div class="vec-card-header">
+                        <span><span class="vec-dot" style="background:#3b82f6;"></span>Vektor b <small style="color:#64748b; font-weight:400;">(sila F / teža G)</small></span>
+                        <small id="norm-b" style="color:#64748b; font-family:monospace;"></small>
+                    </div>
+                    <div class="vec-inputs">
+                        <div><span>x:</span><input type="number" id="bx" value="10" step="any" oninput="onInputChange()"></div>
+                        <div><span>y:</span><input type="number" id="by" value="0" step="any" oninput="onInputChange()"></div>
+                        <div><span>z:</span><input type="number" id="bz" value="-5" step="any" class="z-coord" oninput="onInputChange()"></div>
+                    </div>
+                </div>
+
+                <div class="vec-card" id="card-vec-c">
+                    <div class="vec-card-header">
+                        <span><span class="vec-dot" style="background:#22c55e;"></span>Vektor c <small style="font-weight:400; color:#64748b;">(3. rob za mešani produkt)</small></span>
+                        <small id="norm-c" style="color:#64748b; font-family:monospace;"></small>
+                    </div>
+                    <div class="vec-inputs">
+                        <div><span>x:</span><input type="number" id="cx" value="1" step="any" oninput="onInputChange()"></div>
+                        <div><span>y:</span><input type="number" id="cy" value="1" step="any" oninput="onInputChange()"></div>
+                        <div><span>z:</span><input type="number" id="cz" value="4" step="any" class="z-coord" oninput="onInputChange()"></div>
+                    </div>
+                </div>
+
+                <h3 style="margin:16px 0 8px 0; font-size:1rem;">Operacije po Pravilih 2.1 – 2.4 iz skripte:</h3>
+                <div class="op-grid" style="margin-top:8px;">
+                    <button class="btn op-btn" data-op="add" onclick="runOp('add')">Vsota (a + b)</button>
+                    <button class="btn op-btn" data-op="sub" onclick="runOp('sub')">Razlika (a − b)</button>
+                    <button class="btn op-btn" data-op="dot" onclick="runOp('dot')">Skalarni & proj_a(b)</button>
+                    <button class="btn op-btn" data-op="cross" onclick="runOp('cross')">Vektorski (a × b) & P_Δ</button>
+                    <button class="btn op-btn" data-op="mixed" id="btn-mixed" onclick="runOp('mixed')">Mešani (a,b,c) & Volumen</button>
+                    <button class="btn op-btn" data-op="unit" onclick="runOp('unit')">Enotski vektor e = a/||a||</button>
+                    <div style="display:flex; align-items:center; gap:5px; background:#e2e8f0; padding:4px 8px; border-radius:6px;">
+                        <span style="font-size:0.85rem; font-weight:600;">k =</span>
+                        <input type="number" id="scalar-k" value="-1.5" step="0.5" style="width:62px; padding:4px;" oninput="if(currentOp==='scale') runOp('scale')">
+                        <button class="btn op-btn" data-op="scale" style="padding:6px 10px;" onclick="runOp('scale')">k · a</button>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="canvas-wrap">
+                    <canvas id="vec-canvas"></canvas>
+                    <button class="canvas-reset" onclick="resetCamera()">Ponastavi pogled</button>
+                </div>
+                <div class="plot-hint">
+                    🖱️ <strong>Miška:</strong> levi klik + premik za 3D vrtenje, kolesce za povečavo.<br>
+                    📱 <strong>Zaslon na dotik:</strong> en prst za vrtenje, dva prsta (pinch) za povečavo.
+                </div>
+            </div>
+        </div>
+
+        <div id="result-box" class="result-panel" style="display:none;">
+            <h3 style="margin-bottom:10px;">Končni rezultat</h3>
+            <div id="result-latex"></div>
+        </div>
+
+        <div id="steps-box" class="steps-panel" style="display:none;">
+            <h3 style="margin-bottom:10px;">Postopek reševanja po korakih</h3>
+            <div id="steps-list"></div>
+        </div>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    if (typeof window.initPortal === 'function') initPortal('vektorji');
+
+    let currentOp = 'cross';
+    let sceneData = { is3D: true, vectors: [], faces: [], allPoints: [[0,0,0]] };
+    let camYaw = -0.65, camPitch = 0.42, camZoom = 1.0;
+
+    // Točni primeri iz skripte Uroša Sterleta (Poglavje 2 in 3.3.3)
+    const PRESETS = {
+        ing21: {
+            dim: '3', op: 'dot', frac: true,
+            a: [4, 0, 3], b: [0, 0, -100], c: [0, 1, 0],
+            info: "<strong>Inženirski primer 2.1 iz skripte (str. 24 – Projekcija sile na klančino):</strong> Klančino določa vektor $\\vec{a} = \\vec{d} = (4, 0, 3)$, valjar pa ima težo $\\vec{b} = \\vec{G} = (0, 0, -100)\\text{ kN}$. Enotski vektor klančine je $\\vec{e} = (0.8, 0, 0.6)$, skalarna projekcija $F_s = \\vec{G}\\cdot\\vec{e} = -60\\text{ kN}$ pa pove silo, ki vleče valjar navzdol po klančini."
+        },
+        ing22: {
+            dim: '3', op: 'cross', frac: true,
+            a: [2, 4, 0], b: [10, 0, -5], c: [0, 0, 1],
+            info: "<strong>Inženirski primer 2.2 iz skripte (str. 26 – Moment sile v statiki):</strong> Sila $\\vec{b} = \\vec{F} = (10, 0, -5)\\text{ kN}$ prijemlje v točki $B(2, 4, 0)$, ročica glede na podporo $A(0,0,0)$ je $\\vec{a} = \\vec{r} = (2, 4, 0)\\text{ m}$. Vektorski produkt da moment sile $\\vec{M} = \\vec{r}\\times\\vec{F} = (-20, 10, -40)\\text{ kNm}$."
+        },
+        ing23: {
+            dim: '3', op: 'mixed', frac: true,
+            a: [3, 0, 2], b: [1, 4, 1], c: [1, 1, 4],
+            info: "<strong>Inženirski primer 2.3 iz skripte (str. 28 – Volumen izkopa):</strong> Iz posnetih točk terena $A(1,1,0), B(4,1,2), C(2,5,1)$ in dna $D(2,2,4)$ dobimo robne vektorje $\\vec{a}=\\vec{AB}=(3,0,2)$, $\\vec{b}=\\vec{AC}=(1,4,1)$, $\\vec{c}=\\vec{AD}=(1,1,4)$. Determinanta znaša $39$, volumen izkopa (tristrane piramide) pa $V_{\\text{piramida}} = \\frac{1}{6}|39| = 6.5\\text{ m}^3$."
+        },
+        ing311: {
+            dim: '3', op: 'dot', frac: true,
+            a: [2, 1, 4], b: [10, 20, 5], c: [0, 0, 1],
+            info: "<strong>Inženirski primer 3.11 iz skripte (str. 71 – Delo žerjava):</strong> Premik bremena je $\\vec{a} = \\vec{s} = (2, 1, 4)\\text{ m}$, sila v pletenici pa $\\vec{b} = \\vec{F} = (10, 20, 5)\\text{ kN}$. Opravljeno delo je skalarni produkt $W = \\vec{F}\\cdot\\vec{s} = 20 + 20 + 20 = 60\\text{ kJ}$."
+        },
+        ing312: {
+            dim: '2', op: 'dot', frac: false,
+            a: [4, 3, 0], b: [0, -100, 0], c: [0, 0, 1],
+            info: "<strong>Inženirski primer 3.12 iz skripte (str. 72 – Valjar v 2D):</strong> Smer klančine v ravnini je $\\vec{a}=\\vec{d}=(4,3)$ z dolžino $\\|\\vec{d}\\|=5$ in enotskim vektorjem $\\vec{e}=(0.8, 0.6)$, teža pa $\\vec{b}=\\vec{G}=(0,-100)\\text{ kN}$. Projekcija ob klančini znaša $\\vec{G}\\cdot\\vec{e} = -60\\text{ kN}$."
+        },
+        vaja10: {
+            dim: '3', op: 'dot', frac: true,
+            a: [1, 2, 2], b: [4, -2, 5], c: [0, 0, 1],
+            info: "<strong>Vaja 10 iz skripte (str. 44–45 – Ortogonalna projekcija sile na drog):</strong> Smer droga je $\\vec{a}=\\vec{d}=(1,2,2)$ z dolžino $\\|\\vec{d}\\|=3$, zunanja sila pa $\\vec{b}=\\vec{F}=(4,-2,5)\\text{ kN}$. Skalarna komponenta sile vzdolž droga znaša $F_s = \\vec{F}\\cdot\\vec{e}_d = \\frac{10}{3}\\text{ kN} \\approx 3.33\\text{ kN}$."
+        },
+        pr28: {
+            dim: '3', op: 'cross', frac: true,
+            a: [1, 0, 2], b: [2, 2, -1], c: [0, 0, 1],
+            info: "<strong>Primer 2.8 iz skripte (str. 25–26 – Ploščina trikotnika na dva načina):</strong> Vektorja $\\vec{a}=(1,0,2)$ in $\\vec{b}=(2,2,-1)$ sta pravokotna ($\\vec{a}\\cdot\\vec{b}=0$), vektorski produkt je $(-4, 5, 2)$, ploščina trikotnika pa $P_\\Delta = \\frac{1}{2}\\sqrt{45} = \\frac{3\\sqrt{5}}{2} \\approx 3.35$."
+        },
+        pr29: {
+            dim: '3', op: 'mixed', frac: true,
+            a: [2, 1, 1], b: [2, 3, 2], c: [3, 3, 4],
+            info: "<strong>Primer 2.9 iz skripte (str. 27–28 – Volumen tetraedra):</strong> Robni vektorji iz oglišča $A(2,2,2)$ so $\\vec{a}=(2,1,1), \\vec{b}=(2,3,2), \\vec{c}=(3,3,4)$. Mešani produkt je $D = 7$, volumen piramide pa $V_{\\text{piramida}} = \\frac{7}{6}$."
+        },
+        vaja2: {
+            dim: '3', op: 'dot', frac: true,
+            a: [2, -1, 3], b: [1, 2, -1], c: [0, 1, 4],
+            info: "<strong>Vaja 2c iz skripte (str. 43–44):</strong> Skalarni produkt $\\vec{u}\\cdot\\vec{v} = -3$, dolžini $\\sqrt{14}$ in $\\sqrt{6}$, kot med vektorjema $\\varphi \\approx 109.1^\\circ$."
+        },
+        "par Forces": {
+            dim: '3', op: 'add', frac: true,
+            a: [6, 2, 3], b: [4, -3, 5], c: [0, 0, 4],
+            info: "<strong>Pravilo paralelograma:</strong> Diagonala paralelograma predstavlja rezultanto $\\vec{a} + \\vec{b}$."
+        }
+    };
+
+    const vAdd = (u, v) => [u[0]+v[0], u[1]+v[1], u[2]+v[2]];
+    const vSub = (u, v) => [u[0]-v[0], u[1]-v[1], u[2]-v[2]];
+    const vScale = (u, k) => [u[0]*k, u[1]*k, u[2]*k];
+    const vDot = (u, v) => u[0]*v[0] + u[1]*v[1] + u[2]*v[2];
+    const vCross = (u, v) => [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]];
+    const vNormSq = (u) => vDot(u, u);
+    const vNorm = (u) => Math.sqrt(vNormSq(u));
+
+    function readVec(prefix, is3D) {
+        return [
+            parseFloat(document.getElementById(prefix + 'x').value) || 0,
+            parseFloat(document.getElementById(prefix + 'y').value) || 0,
+            is3D ? (parseFloat(document.getElementById(prefix + 'z').value) || 0) : 0
+        ];
+    }
+
+    function setVec(prefix, arr) {
+        document.getElementById(prefix + 'x').value = arr[0];
+        document.getElementById(prefix + 'y').value = arr[1];
+        document.getElementById(prefix + 'z').value = arr[2] !== undefined ? arr[2] : 0;
+    }
+
+    // Zapis vektorja z okroglimi oklepaji kot v 2. poglavju skripte: (a1, a2, a3)
+    function vecTupleLatex(v, is3D, useFrac) {
+        const coords = is3D ? v : [v[0], v[1]];
+        return `(${coords.map(c => numToLatex(c, useFrac)).join(',\\; ')})`;
+    }
+
+    function normExactLatex(v, useFrac) {
+        const nSq = vNormSq(v);
+        const n = Math.sqrt(nSq);
+        if (useFrac && Math.abs(nSq - Math.round(nSq)) < 1e-9) {
+            const intSq = Math.round(nSq);
+            const root = Math.round(n);
+            if (root * root === intSq) return `${root}`;
+            return `\\sqrt{${intSq}} \\approx ${n.toFixed(3)}`;
+        }
+        return numToLatex(n, false);
+    }
+
+    function updateNormBadges() {
+        const is3D = document.getElementById('dim-mode').value === '3';
+        document.getElementById('norm-a').textContent = `||a|| = ${vNorm(readVec('a', is3D)).toFixed(2)}`;
+        document.getElementById('norm-b').textContent = `||b|| = ${vNorm(readVec('b', is3D)).toFixed(2)}`;
+        document.getElementById('norm-c').textContent = `||c|| = ${vNorm(readVec('c', is3D)).toFixed(2)}`;
+    }
+
+    function resetCamera() {
+        camYaw = -0.65; camPitch = 0.42; camZoom = 1.0;
+        drawCanvasScene();
+    }
+
+    function toggleDimension() {
+        const is3D = document.getElementById('dim-mode').value === '3';
+        document.querySelectorAll('.z-coord').forEach(inp => {
+            inp.disabled = !is3D;
+            inp.style.opacity = is3D ? '1' : '0.35';
+        });
+        document.getElementById('card-vec-c').style.display = is3D ? 'block' : 'none';
+        document.getElementById('btn-mixed').style.display = is3D ? 'inline-block' : 'none';
+        if (!is3D && currentOp === 'mixed') currentOp = 'cross';
+        camZoom = 1.0;
+        runOp(currentOp);
+    }
+
+    function onInputChange() {
+        updateNormBadges();
+        runOp(currentOp);
+    }
+
+    function randomizeVectors() {
+        const is3D = document.getElementById('dim-mode').value === '3';
+        const rnd = () => Math.floor(Math.random() * 9) - 4;
+        const nonZeroVec = () => { let v; do { v = [rnd(), rnd(), is3D ? rnd() : 0]; } while (vNorm(v) < 1); return v; };
+        setVec('a', nonZeroVec()); setVec('b', nonZeroVec()); setVec('c', nonZeroVec());
+        document.getElementById('preset-select').value = '';
+        document.getElementById('context-box').style.display = 'none';
+        runOp(currentOp);
+    }
+
+    function applyPreset(keyOverride = null) {
+        const key = keyOverride || document.getElementById('preset-select').value;
+        if (!key || !PRESETS[key]) return;
+        const p = PRESETS[key];
+        document.getElementById('dim-mode').value = p.dim;
+        document.getElementById('use-fractions').checked = p.frac;
+        setVec('a', p.a); setVec('b', p.b); setVec('c', p.c);
+
+        const ctxBox = document.getElementById('context-box');
+        if (p.info) {
+            ctxBox.innerHTML = p.info.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            ctxBox.style.display = 'block';
+        } else {
+            ctxBox.style.display = 'none';
+        }
+        toggleDimension();
+        runOp(p.op);
+    }
+
+    // --- VGRAJEN 3D / 2D CANVAS POGON ---
+    const canvas = document.getElementById('vec-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function projectPt(pt, w, h, baseScale, is3D) {
+        if (!is3D) {
+            return { x: w / 2 + pt[0] * baseScale, y: h / 2 - pt[1] * baseScale, depth: 0 };
+        }
+        const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
+        const cosP = Math.cos(camPitch), sinP = Math.sin(camPitch);
+        const x1 = pt[0] * cosY - pt[1] * sinY;
+        const y1 = pt[0] * sinY + pt[1] * cosY;
+        const z1 = pt[2];
+        const screenX = x1;
+        const screenY = z1 * cosP - y1 * sinP;
+        const depth = y1 * cosP + z1 * sinP;
+        const persp = 55 / (55 + depth * 0.35);
+        const s = baseScale * Math.max(0.45, Math.min(1.75, persp));
+        return { x: w / 2 + screenX * s, y: h / 2 - screenY * s, depth };
+    }
+
+    function drawArrow2D(p1, p2, color, width, dashed, label) {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+        if (dashed) ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const dx = p2.x - p1.x, dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        if (!dashed && dist > 8) {
+            const ang = Math.atan2(dy, dx);
+            const head = Math.min(13, 7 + width * 1.4);
+            ctx.beginPath();
+            ctx.moveTo(p2.x, p2.y);
+            ctx.lineTo(p2.x - head * Math.cos(ang - 0.42), p2.y - head * Math.sin(ang - 0.42));
+            ctx.lineTo(p2.x - head * Math.cos(ang + 0.42), p2.y - head * Math.sin(ang + 0.42));
+            ctx.closePath(); ctx.fill();
+        }
+        if (label) {
+            ctx.font = 'bold 13px Segoe UI, sans-serif';
+            const offX = dx >= 0 ? 8 : -8, offY = dy >= 0 ? 14 : -8;
+            ctx.textAlign = dx >= 0 ? 'left' : 'right';
+            ctx.fillStyle = '#0f172a'; ctx.fillText(label, p2.x + offX + 1, p2.y + offY + 1);
+            ctx.fillStyle = color; ctx.fillText(label, p2.x + offX, p2.y + offY);
+        }
+        ctx.restore();
+    }
+
+    function drawCanvasScene() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(280, rect.width), h = Math.max(280, rect.height);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+
+        const is3D = sceneData.is3D;
+        let maxC = 4;
+        sceneData.allPoints.forEach(p => {
+            maxC = Math.max(maxC, Math.abs(p[0]), Math.abs(p[1]), is3D ? Math.abs(p[2]) : 0);
+        });
+        const gridLim = Math.ceil(maxC * 1.1);
+        const baseScale = (Math.min(w, h) * 0.38 / gridLim) * camZoom;
+
+        const step = gridLim > 40 ? Math.ceil(gridLim / 8) : (gridLim > 12 ? 5 : (gridLim > 6 ? 2 : 1));
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)'; ctx.lineWidth = 1;
+        for (let g = -gridLim; g <= gridLim; g += step) {
+            const a1 = projectPt([g, -gridLim, 0], w, h, baseScale, is3D), a2 = projectPt([g, gridLim, 0], w, h, baseScale, is3D);
+            ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+            const b1 = projectPt([-gridLim, g, 0], w, h, baseScale, is3D), b2 = projectPt([gridLim, g, 0], w, h, baseScale, is3D);
+            ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+        }
+
+        drawArrow2D(projectPt([-gridLim,0,0], w, h, baseScale, is3D), projectPt([gridLim,0,0], w, h, baseScale, is3D), '#64748b', 1.4, false, 'x');
+        drawArrow2D(projectPt([0,-gridLim,0], w, h, baseScale, is3D), projectPt([0,gridLim,0], w, h, baseScale, is3D), '#64748b', 1.4, false, 'y');
+        if (is3D) drawArrow2D(projectPt([0,0,-gridLim], w, h, baseScale, is3D), projectPt([0,0,gridLim], w, h, baseScale, is3D), '#64748b', 1.4, false, 'z');
+
+        const projFaces = sceneData.faces.map(f => {
+            const pts2d = f.pts.map(p => projectPt(p, w, h, baseScale, is3D));
+            const avgDepth = pts2d.reduce((s, p) => s + p.depth, 0) / pts2d.length;
+            return { pts2d, fill: f.fill, stroke: f.stroke, avgDepth };
+        });
+        projFaces.sort((a, b) => b.avgDepth - a.avgDepth);
+        projFaces.forEach(pf => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pf.pts2d[0].x, pf.pts2d[0].y);
+            for (let i = 1; i < pf.pts2d.length; i++) ctx.lineTo(pf.pts2d[i].x, pf.pts2d[i].y);
+            ctx.closePath();
+            ctx.fillStyle = pf.fill; ctx.fill();
+            if (pf.stroke) { ctx.strokeStyle = pf.stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
+            ctx.restore();
+        });
+
+        sceneData.vectors.forEach(v => {
+            const pStart = projectPt(v.o, w, h, baseScale, is3D);
+            const pEnd = projectPt(vAdd(v.o, v.d), w, h, baseScale, is3D);
+            drawArrow2D(pStart, pEnd, v.color, v.width || 3, Boolean(v.dashed), v.label || '');
+        });
+    }
+
+    let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+    canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener('mouseup', () => { dragging = false; });
+    window.addEventListener('mousemove', e => {
+        if (!dragging || !sceneData.is3D) return;
+        camYaw += (e.clientX - lastX) * 0.01;
+        camPitch = Math.max(-1.45, Math.min(1.45, camPitch + (e.clientY - lastY) * 0.01));
+        lastX = e.clientX; lastY = e.clientY;
+        drawCanvasScene();
+    });
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        camZoom = Math.max(0.35, Math.min(3.5, camZoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+        drawCanvasScene();
+    }, { passive: false });
+    canvas.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) { dragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+        else if (e.touches.length === 2) {
+            dragging = false;
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        if (e.touches.length === 1 && dragging && sceneData.is3D) {
+            camYaw += (e.touches[0].clientX - lastX) * 0.012;
+            camPitch = Math.max(-1.45, Math.min(1.45, camPitch + (e.touches[0].clientY - lastY) * 0.012));
+            lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+            drawCanvasScene();
+        } else if (e.touches.length === 2 && pinchDist > 0) {
+            const nd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            camZoom = Math.max(0.35, Math.min(3.5, camZoom * (nd / pinchDist)));
+            pinchDist = nd; drawCanvasScene();
+        }
+    }, { passive: false });
+    window.addEventListener('resize', drawCanvasScene);
+
+    // --- MATEMATIČNI IZRAČUNI Z NOTACIJO SKRIPTE (||a||, proj_a(b), P_Δ, (a,b,c)) ---
+    function runOp(op) {
+        currentOp = op;
+        document.querySelectorAll('.op-btn').forEach(btn => btn.classList.toggle('op-btn-active', btn.dataset.op === op));
+        updateNormBadges();
+
+        const is3D = document.getElementById('dim-mode').value === '3';
+        const useFrac = document.getElementById('use-fractions').checked;
+        const O = [0, 0, 0], A = readVec('a', is3D), B = readVec('b', is3D), C = readVec('c', is3D);
+        const steps = [];
+        let summaryLatex = '';
+
+        sceneData = {
+            is3D,
+            vectors: [
+                { o: O, d: A, color: '#ef4444', label: 'a', width: 3.2 },
+                { o: O, d: B, color: '#3b82f6', label: 'b', width: 3.2 }
+            ],
+            faces: [], allPoints: [O, A, B]
+        };
+
+        if (op === 'add') {
+            const R = vAdd(A, B);
+            summaryLatex = `\\vec{a} + \\vec{b} = ${vecTupleLatex(R, is3D, useFrac)}, \\qquad \\|\\vec{a} + \\vec{b}\\| = ${normExactLatex(R, useFrac)}`;
+            steps.push({ desc: '1. Seštevanje po komponentah (pravilo paralelograma):', latex: `\\vec{a} + \\vec{b} = ${vecTupleLatex(A, is3D, useFrac)} + ${vecTupleLatex(B, is3D, useFrac)} = ${vecTupleLatex(R, is3D, useFrac)}` });
+            steps.push({ desc: '2. Dolžina (norma) rezultante (Definicija 2.1):', latex: `\\|\\vec{a} + \\vec{b}\\| = ${normExactLatex(R, useFrac)}` });
+            sceneData.faces.push({ pts: [O, A, R, B], fill: 'rgba(192, 132, 252, 0.22)', stroke: 'rgba(192, 132, 252, 0.45)' });
+            sceneData.vectors.push({ o: A, d: B, color: '#60a5fa', dashed: true, width: 1.8 }, { o: B, d: A, color: '#f87171', dashed: true, width: 1.8 }, { o: O, d: R, color: '#c084fc', label: 'a+b', width: 4 });
+            sceneData.allPoints.push(R);
+        }
+        else if (op === 'sub') {
+            const R = vSub(A, B);
+            summaryLatex = `\\vec{a} - \\vec{b} = ${vecTupleLatex(R, is3D, useFrac)}, \\qquad \\|\\vec{a} - \\vec{b}\\| = ${normExactLatex(R, useFrac)}`;
+            steps.push({ desc: 'Razlika vektorjev (poteka od konice b do konice a):', latex: `\\vec{a} - \\vec{b} = ${vecTupleLatex(A, is3D, useFrac)} - ${vecTupleLatex(B, is3D, useFrac)} = ${vecTupleLatex(R, is3D, useFrac)}` });
+            sceneData.faces.push({ pts: [O, A, B], fill: 'rgba(251, 191, 36, 0.14)' });
+            sceneData.vectors.push({ o: B, d: R, color: '#fbbf24', label: 'a−b', width: 3.8 }, { o: O, d: R, color: '#f59e0b', dashed: true, width: 2 });
+            sceneData.allPoints.push(R);
+        }
+        else if (op === 'scale') {
+            const k = parseFloat(document.getElementById('scalar-k').value) || 0;
+            const R = vScale(A, k);
+            sceneData.vectors = [{ o: O, d: A, color: '#ef4444', label: 'a', width: 3 }, { o: O, d: R, color: '#fbbf24', label: `${k}·a`, width: 4 }];
+            summaryLatex = `${numToLatex(k, useFrac)}\\cdot\\vec{a} = ${vecTupleLatex(R, is3D, useFrac)}, \\qquad \\|k\\vec{a}\\| = |k|\\cdot\\|\\vec{a}\\| = ${normExactLatex(R, useFrac)}`;
+            sceneData.allPoints = [O, A, R];
+        }
+        else if (op === 'unit') {
+            const nA = vNorm(A);
+            sceneData.vectors = [{ o: O, d: A, color: '#ef4444', label: 'a', width: 3 }];
+            if (nA < 1e-9) {
+                summaryLatex = `\\text{Ničelni vektor nima določene smeri in enotskega vektorja.}`;
+            } else {
+                const eA = vScale(A, 1 / nA);
+                sceneData.vectors.push({ o: O, d: eA, color: '#4ade80', label: 'e (||e||=1)', width: 4.5 });
+                summaryLatex = `\\|\\vec{a}\\| = ${normExactLatex(A, useFrac)}, \\qquad \\vec{e} = \\frac{\\vec{a}}{\\|\\vec{a}\\|} = ${vecTupleLatex(eA, is3D, useFrac)}`;
+                steps.push({ desc: 'Pravilo 2.1 (Normiranje v enotski vektor dolžine 1):', latex: `\\vec{e} = \\frac{1}{${normExactLatex(A, false)}}\\,${vecTupleLatex(A, is3D, useFrac)} \\approx ${vecTupleLatex(eA, is3D, false)}` });
+            }
+        }
+        else if (op === 'dot') {
+            // Usklajeno s Pravilom 2.2 v skripti (str. 21 in str. 24): projekcija b na smer a!
+            const dVal = vDot(A, B), nA = vNorm(A), nB = vNorm(B);
+            steps.push({
+                desc: '1. Skalarni produkt po Definiciji 2.2 (str. 21):',
+                latex: `\\vec{a}\\cdot\\vec{b} = (${numToLatex(A[0], useFrac)})(${numToLatex(B[0], useFrac)}) + (${numToLatex(A[1], useFrac)})(${numToLatex(B[1], useFrac)}) ${is3D ? `+ (${numToLatex(A[2], useFrac)})(${numToLatex(B[2], useFrac)})` : ''} = ${numToLatex(dVal, useFrac)}`
+            });
+
+            if (nA < 1e-9 || nB < 1e-9) {
+                summaryLatex = `\\vec{a}\\cdot\\vec{b} = 0`;
+            } else {
+                const cosPhi = Math.max(-1, Math.min(1, dVal / (nA * nB)));
+                const phiDeg = (Math.acos(cosPhi) * 180 / Math.PI).toFixed(2);
+                const eA = vScale(A, 1 / nA);
+                const scalarProj = dVal / nA; // b · e_a (kot pri valjarju: G · e = -60 kN)
+                const vecProj = vScale(A, dVal / vNormSq(A)); // proj_a(b)
+                const perp = vSub(B, vecProj);
+
+                summaryLatex = `\\vec{a}\\cdot\\vec{b} = ${numToLatex(dVal, useFrac)}, \\quad \\varphi = ${phiDeg}^\\circ, \\quad F_s = \\vec{b}\\cdot\\vec{e}_a = ${numToLatex(scalarProj, useFrac)}, \\quad \\vec{p} = \\text{proj}_{\\vec{a}}\\vec{b} = ${vecTupleLatex(vecProj, is3D, useFrac)}`;
+
+                steps.push({
+                    desc: '2. Kot med vektorjema in preverjanje pravokotnosti (a ⊥ b ⇔ a · b = 0):',
+                    latex: `\\cos\\varphi = \\frac{\\vec{a}\\cdot\\vec{b}}{\\|\\vec{a}\\|\\cdot\\|\\vec{b}\\|} = \\frac{${numToLatex(dVal, useFrac)}}{(${nA.toFixed(3)})\\cdot(${nB.toFixed(3)})} \\approx ${cosPhi.toFixed(4)} \\quad \\Rightarrow \\quad \\varphi = ${phiDeg}^\\circ`
+                });
+                steps.push({
+                    desc: '3. Skalarna in vektorska projekcija vektorja b na smer vektorja a (Pravilo 2.2 in Inž. primer 2.1):',
+                    latex: `\\vec{e}_a = \\frac{\\vec{a}}{\\|\\vec{a}\\|} \\approx ${vecTupleLatex(eA, is3D, useFrac)}, \\qquad F_s = \\vec{b}\\cdot\\vec{e}_a = ${numToLatex(scalarProj, useFrac)}, \\qquad \\vec{p} = \\text{proj}_{\\vec{a}}\\vec{b} = \\left(\\frac{\\vec{a}\\cdot\\vec{b}}{\\|\\vec{a}\\|^2}\\right)\\vec{a} = ${vecTupleLatex(vecProj, is3D, useFrac)}`
+                });
+
+                sceneData.faces.push({ pts: [O, vecProj, B], fill: 'rgba(250, 204, 21, 0.18)' });
+                sceneData.vectors.push(
+                    { o: O, d: vecProj, color: '#facc15', label: 'p = proj_a(b)', width: 4.5 },
+                    { o: vecProj, d: perp, color: '#4ade80', label: '', dashed: true, width: 2.2 }
+                );
+                sceneData.allPoints.push(vecProj);
+            }
+        }
+        else if (op === 'cross') {
+            const Crs = vCross(A, B), areaPar = vNorm(Crs), sumAB = vAdd(A, B);
+            summaryLatex = `\\vec{a}\\times\\vec{b} = ${vecTupleLatex(Crs, true, useFrac)}, \\qquad P_{\\text{paral}} = \\|\\vec{a}\\times\\vec{b}\\| = ${normExactLatex(Crs, useFrac)}, \\qquad P_{\\Delta} = \\frac{1}{2}\\,\\|\\vec{a}\\times\\vec{b}\\| \\approx ${(areaPar/2).toFixed(3)}`;
+
+            steps.push({
+                desc: '1. Vektorski produkt z determinanto (Definicija 2.3, str. 24):',
+                latex: `\\vec{a}\\times\\vec{b} = \\begin{vmatrix} \\vec{i} & \\vec{j} & \\vec{k} \\\\ ${numToLatex(A[0], useFrac)} & ${numToLatex(A[1], useFrac)} & ${numToLatex(A[2], useFrac)} \\\\ ${numToLatex(B[0], useFrac)} & ${numToLatex(B[1], useFrac)} & ${numToLatex(B[2], useFrac)} \\end{vmatrix} = ${vecTupleLatex(Crs, true, useFrac)}`
+            });
+            steps.push({
+                desc: '2. Ploščina paralelograma in trikotnika (Pravilo 2.3, str. 25):',
+                latex: `P_{\\text{paral}} = \\|\\vec{a}\\times\\vec{b}\\| = ${normExactLatex(Crs, useFrac)}, \\qquad P_{\\Delta} = \\frac{1}{2}\\,\\|\\vec{a}\\times\\vec{b}\\| = ${numToLatex(areaPar/2, useFrac)}`
+            });
+
+            sceneData.faces.push({ pts: [O, A, sumAB, B], fill: 'rgba(34, 211, 238, 0.25)', stroke: 'rgba(34, 211, 238, 0.6)' });
+            if (is3D) {
+                sceneData.vectors.push({ o: O, d: Crs, color: '#22d3ee', label: 'a × b', width: 4 });
+                sceneData.allPoints.push(Crs);
+            }
+            sceneData.allPoints.push(sumAB);
+        }
+        else if (op === 'mixed') {
+            const Crs = vCross(A, B), mixedVal = vDot(Crs, C), volPar = Math.abs(mixedVal), volPir = volPar / 6;
+            summaryLatex = `(\\vec{a},\\vec{b},\\vec{c}) = ${numToLatex(mixedVal, useFrac)}, \\qquad V_{\\text{paralelepiped}} = ${numToLatex(volPar, useFrac)}, \\qquad V_{\\text{piramida}} = \\frac{1}{6}|(\\vec{a},\\vec{b},\\vec{c})| = ${numToLatex(volPir, useFrac)}`;
+
+            steps.push({
+                desc: '1. Mešani produkt kot determinanta 3×3 (Definicija 2.4, str. 27):',
+                latex: `(\\vec{a}, \\vec{b}, \\vec{c}) = (\\vec{a}\\times\\vec{b})\\cdot\\vec{c} = \\begin{vmatrix} ${numToLatex(A[0], useFrac)} & ${numToLatex(A[1], useFrac)} & ${numToLatex(A[2], useFrac)} \\\\ ${numToLatex(B[0], useFrac)} & ${numToLatex(B[1], useFrac)} & ${numToLatex(B[2], useFrac)} \\\\ ${numToLatex(C[0], useFrac)} & ${numToLatex(C[1], useFrac)} & ${numToLatex(C[2], useFrac)} \\end{vmatrix} = ${numToLatex(mixedVal, useFrac)}`
+            });
+            steps.push({
+                desc: '2. Volumen paralelepipeda in tristrane piramide / tetraedra (Pravilo 2.4):',
+                latex: Math.abs(mixedVal) < 1e-9
+                    ? `V = 0 \\quad \\Rightarrow \\quad \\text{Vektorji } \\vec{a}, \\vec{b}, \\vec{c} \\text{ so KOMPLANARNI (ležijo v isti ravnini).}`
+                    : `V_{\\text{paralelepiped}} = |${numToLatex(mixedVal, useFrac)}| = ${numToLatex(volPar, useFrac)}, \\qquad V_{\\text{piramida}} = \\frac{1}{6}\\cdot ${numToLatex(volPar, useFrac)} = ${numToLatex(volPir, useFrac)} \\approx ${volPir.toFixed(3)}`
+            });
+
+            sceneData.vectors.push({ o: O, d: C, color: '#22c55e', label: 'c', width: 3.2 });
+            const AB = vAdd(A, B), AC = vAdd(A, C), BC = vAdd(B, C), ABC = vAdd(AB, C);
+            // Izris piramide (tetraedra) poudarjeno v oranžni in obris paralelepipeda (kot na sliki str. 27!)
+            sceneData.faces.push(
+                { pts: [O, A, B], fill: 'rgba(251, 146, 60, 0.28)', stroke: 'rgba(251, 146, 60, 0.7)' },
+                { pts: [O, A, C], fill: 'rgba(251, 146, 60, 0.24)', stroke: 'rgba(251, 146, 60, 0.7)' },
+                { pts: [O, B, C], fill: 'rgba(251, 146, 60, 0.24)', stroke: 'rgba(251, 146, 60, 0.7)' },
+                { pts: [A, B, C], fill: 'rgba(251, 146, 60, 0.30)', stroke: 'rgba(251, 146, 60, 0.85)' }
+            );
+            [[A,AB],[B,AB],[C,AC],[C,BC],[AC,ABC],[BC,ABC],[A,AC],[B,BC],[AB,ABC]].forEach(([p1, p2]) => {
+                sceneData.vectors.push({ o: p1, d: vSub(p2, p1), color: 'rgba(148,163,184,0.45)', dashed: true, width: 1.4 });
+            });
+            sceneData.allPoints.push(C, AB, AC, BC, ABC);
+        }
+
+        document.getElementById('result-box').style.display = 'block';
+        renderLatex('result-latex', summaryLatex, true);
+
+        const stepsBox = document.getElementById('steps-box');
+        const stepsList = document.getElementById('steps-list');
+        stepsList.innerHTML = '';
+        stepsBox.style.display = steps.length ? 'block' : 'none';
+        steps.forEach(s => {
+            const div = document.createElement('div');
+            div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">${s.desc}</div><div class="step-math"></div>`;
+            stepsList.appendChild(div);
+            renderLatex(div.querySelector('.step-math'), s.latex, true);
+        });
+
+        drawCanvasScene();
+    }
+
+    function generateShareQr() {
+        if (typeof showQrForParams !== 'function') return;
+        const is3D = document.getElementById('dim-mode').value === '3';
+        showQrForParams({
+            dim: is3D ? '3' : '2', a: JSON.stringify(readVec('a', true)),
+            b: JSON.stringify(readVec('b', true)), c: JSON.stringify(readVec('c', true)),
+            op: currentOp, k: document.getElementById('scalar-k').value,
+            frac: document.getElementById('use-fractions').checked ? '1' : '0'
+        });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const params = getQueryParams();
+        if (params.preset && PRESETS[params.preset]) {
+            document.getElementById('preset-select').value = params.preset;
+            applyPreset(params.preset);
+        } else if (params.a && params.b) {
+            try {
+                document.getElementById('dim-mode').value = params.dim === '2' ? '2' : '3';
+                setVec('a', JSON.parse(params.a)); setVec('b', JSON.parse(params.b));
+                if (params.c) setVec('c', JSON.parse(params.c));
+                if (params.k) document.getElementById('scalar-k').value = params.k;
+                if (params.frac !== undefined) document.getElementById('use-fractions').checked = params.frac === '1';
+                toggleDimension(); runOp(params.op || 'cross');
+            } catch (e) { toggleDimension(); }
+        } else {
+            document.getElementById('preset-select').value = 'ing22';
+            applyPreset('ing22');
+        }
+    });
+</script>
+</body>
+</html>

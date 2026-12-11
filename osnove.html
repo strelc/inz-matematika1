@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Težišča prerezov, Hornerjeva shema in Kompleksna števila – VSŠ Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .sub-tabs {
+            display: flex; gap: 8px; flex-wrap: wrap;
+            border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin: 18px 0;
+        }
+        .sub-tab {
+            padding: 10px 16px; border-radius: 8px; border: 1px solid #cbd5e1;
+            background: #f8fafc; font-weight: 600; cursor: pointer; color: #1e293b; transition: 0.15s;
+        }
+        .sub-tab:hover { background: #e2e8f0; }
+        .sub-tab.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+        .tab-section { display: none; }
+        .tab-section.active { display: block; }
+
+        .split-2col {
+            display: grid; grid-template-columns: 1.05fr 1.2fr; gap: 22px; align-items: start;
+        }
+        .canvas-box {
+            width: 100%; height: 460px; border: 1px solid #cbd5e1;
+            border-radius: 10px; position: relative; overflow: hidden; background: #ffffff;
+        }
+        .plot-canvas { width: 100%; height: 100%; display: block; }
+        .plot-hint { font-size: 0.84rem; color: #64748b; text-align: center; margin-top: 6px; }
+
+        .rect-row {
+            display: grid; grid-template-columns: auto 1fr 1fr 1fr 1fr auto auto;
+            gap: 6px; align-items: center; background: #f8fafc;
+            border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+        .rect-row input[type="number"] { width: 100%; padding: 5px; text-align: center; font-family: monospace; font-weight: 600; }
+
+        .horner-table {
+            border-collapse: collapse; margin: 12px 0; font-family: 'Consolas', monospace; font-size: 0.96rem;
+        }
+        .horner-table th, .horner-table td {
+            border: 1px solid #cbd5e1; padding: 7px 14px; text-align: center;
+        }
+        .horner-table th { background: #eff6ff; color: #1e3a8a; }
+        .horner-zero { background: #dcfce7; color: #166534; font-weight: 700; }
+
+        .cplx-card {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px;
+            padding: 12px 14px; margin-bottom: 12px;
+        }
+        @media (max-width: 900px) {
+            .split-2col { grid-template-columns: 1fr; }
+            .rect-row { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Inženirski prerezi, kompleksna števila in algebraične osnove</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <div class="sub-tabs">
+            <button class="sub-tab active" data-tab="cent" onclick="switchTab('cent')">1. Težišče prereza (L, T, I profili)</button>
+            <button class="sub-tab" data-tab="cplx" onclick="switchTab('cplx')">2. Kompleksna števila (Gaussova ravnina)</button>
+            <button class="sub-tab" data-tab="horn" onclick="switchTab('horn')">3. Hornerjeva shema in ničle polinoma</button>
+            <button class="sub-tab" data-tab="arch" onclick="switchTab('arch')">4. Naklon ceste, lok mostu in raztezek</button>
+        </div>
+
+        <div id="context-box" class="eng-context"></div>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 1: TEŽIŠČE SESTAVLJENEGA PREREZA (Primer 1.4, str. 12)  -->
+        <!-- =============================================================== -->
+        <section id="sec-cent" class="tab-section active">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 240px;">
+                    <label>Tipični gradbeni prerezi (Poglavje 1.2):</label>
+                    <select id="preset-cent" onchange="loadCentroidPreset()">
+                        <option value="L_script">Inženirski primer 1.4 iz skripte (str. 12): Betonski L-profil → T(22, 22) cm</option>
+                        <option value="T_beam">Armiranobetonski T-nosilec (stropna plošča z rebrom)</option>
+                        <option value="I_sym">Asimetrični I-nosilec (širša spodnja pasnica za prednapetje)</option>
+                        <option value="box_hole">Škatlasti betonski prerez z odprtino (negativna ploščina izreza)</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-outline" onclick="addRectPart(false)">+ Dodaj pravokotnik</button>
+                    <button class="btn btn-outline" onclick="addRectPart(true)">− Dodaj izrez (luknjo)</button>
+                    <button class="btn btn-success" onclick="calcCentroid()">Izračunaj težišče</button>
+                </div>
+            </div>
+
+            <div class="split-2col">
+                <div>
+                    <div style="font-size:0.85rem; color:#475569; margin-bottom:8px; font-weight:600;">
+                        Seznam delnih pravokotnikov: začetek (x₀, y₀) levo spodaj, širina b in višina h [cm]:
+                    </div>
+                    <div id="rects-list"></div>
+                </div>
+                <div>
+                    <div class="canvas-box">
+                        <canvas id="canvas-cent" class="plot-canvas"></canvas>
+                    </div>
+                    <div class="plot-hint">Črne pike T_i so delna težišča, rdeča točka T(x_T, y_T) s težiščnima osema pa skupno težišče prereza.</div>
+                </div>
+            </div>
+
+            <div id="res-cent" class="result-panel" style="display:none;"></div>
+            <div id="steps-cent" class="steps-panel" style="display:none;"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 2: KOMPLEKSNA ŠTEVILA V GAUSSOVI RAVNINI (Poglavje 3.3.4)-->
+        <!-- =============================================================== -->
+        <section id="sec-cplx" class="tab-section">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 240px;">
+                    <label>Primeri iz skripte (Poglavje 3.3.4 – Kompleksna števila):</label>
+                    <select id="preset-cplx" onchange="loadComplexPreset()">
+                        <option value="rot_i">Geometrijski pomen (str. 73–74): Množenje z i kot rotacija za 90° in konjugiranje</option>
+                        <option value="ex313">Primer 3.13 (str. 73): Deljenje (5 − 10i) / (1 − 2i) z razširitvijo s konjugiranim</option>
+                        <option value="vaja14">Vaja 14 (str. 79): Člena (2 + i)² = 3 + 4i in 5 / (1 − 2i) = 1 + 2i</option>
+                        <option value="sum_par">Vsota po pravilu paralelograma (str. 73): z₁ + z₂</option>
+                        <option value="quad">Primer 3.13 (2): Kvadratna enačba x² + 4x + 5 = 0 (D = −4 < 0)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Zapis ulomkov:</label>
+                    <label style="display:flex; align-items:center; gap:6px; height:38px; cursor:pointer;">
+                        <input type="checkbox" id="cplx-frac" checked onchange="runComplexOp(currentCplxOp)"> Točni ulomki
+                    </label>
+                </div>
+            </div>
+
+            <div class="split-2col">
+                <div>
+                    <div class="cplx-card">
+                        <strong style="color:#2563eb;">Kompleksno število z₁ = a + b·i</strong>
+                        <div style="display:flex; gap:10px; margin-top:8px; align-items:center;">
+                            <span>Re(z₁) =</span><input type="number" id="z1-re" value="3" step="any" style="width:80px;" oninput="runComplexOp(currentCplxOp)">
+                            <span>Im(z₁) =</span><input type="number" id="z1-im" value="2" step="any" style="width:80px;" oninput="runComplexOp(currentCplxOp)">
+                            <span>· i</span>
+                        </div>
+                    </div>
+
+                    <div class="cplx-card">
+                        <strong style="color:#d97706;">Kompleksno število z₂ = c + d·i</strong>
+                        <div style="display:flex; gap:10px; margin-top:8px; align-items:center;">
+                            <span>Re(z₂) =</span><input type="number" id="z2-re" value="1" step="any" style="width:80px;" oninput="runComplexOp(currentCplxOp)">
+                            <span>Im(z₂) =</span><input type="number" id="z2-im" value="3" step="any" style="width:80px;" oninput="runComplexOp(currentCplxOp)">
+                            <span>· i</span>
+                        </div>
+                    </div>
+
+                    <h3 style="font-size:0.95rem; margin:14px 0 8px 0;">Operacije v kompleksni ravnini:</h3>
+                    <div class="op-grid" style="margin:6px 0 16px 0;">
+                        <button class="btn" onclick="runComplexOp('add')">z₁ + z₂</button>
+                        <button class="btn" onclick="runComplexOp('sub')">z₁ − z₂</button>
+                        <button class="btn" onclick="runComplexOp('mul')">z₁ · z₂</button>
+                        <button class="btn btn-success" onclick="runComplexOp('div')">z₁ / z₂ (konjugiranje)</button>
+                        <button class="btn btn-accent" onclick="runComplexOp('roti')">i · z₁ (rotacija 90°) & z̄₁</button>
+                        <button class="btn btn-outline" onclick="runComplexOp('pow')">z₁ⁿ (potenca)</button>
+                        <input type="number" id="z-pow-n" value="2" min="1" max="12" style="width:58px;" oninput="if(currentCplxOp==='pow') runComplexOp('pow')">
+                    </div>
+
+                    <div class="cplx-card" style="border-left:4px solid #9333ea;">
+                        <strong>Kvadratna enačba A·x² + B·x + C = 0 (tudi za D &lt; 0):</strong>
+                        <div style="display:flex; gap:6px; margin-top:8px; align-items:center; flex-wrap:wrap;">
+                            <input type="number" id="qe-a" value="1" step="any" style="width:60px;"><span>x² +</span>
+                            <input type="number" id="qe-b" value="4" step="any" style="width:60px;"><span>x +</span>
+                            <input type="number" id="qe-c" value="5" step="any" style="width:60px;"><span>= 0</span>
+                            <button class="btn" style="background:#9333ea;" onclick="runComplexOp('quad')">Reši v ℂ</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="canvas-box">
+                        <canvas id="canvas-cplx" class="plot-canvas"></canvas>
+                    </div>
+                    <div class="plot-hint">Gaussova ravnina: vodoravna os je realni del (Re), navpična os pa imaginarni del (Im).</div>
+                </div>
+            </div>
+
+            <div id="res-cplx" class="result-panel" style="display:none;"></div>
+            <div id="steps-cplx" class="steps-panel" style="display:none;"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 3: HORNERJEVA SHEMA IN RAZCEP POLINOMA (str. 8, 9)      -->
+        <!-- =============================================================== -->
+        <section id="sec-horn" class="tab-section">
+            <div class="toolbar">
+                <div class="field" style="flex: 2; min-width: 240px;">
+                    <label>Koeficienti polinoma od najvišje potence do prostega člena (ločeni z vejico):</label>
+                    <input type="text" id="horn-coeffs" value="1, -8, 22, -26, 21, -18" style="font-family:monospace;">
+                </div>
+                <div class="field">
+                    <label>Preizkusi izbrani x₀ (opcijsko):</label>
+                    <input type="number" id="horn-x0" value="2" step="any" style="width:85px;">
+                </div>
+                <div class="field" style="flex: 1.6; min-width: 220px;">
+                    <label>Primeri iz skripte (Poglavje 1.1):</label>
+                    <select id="preset-horn" onchange="loadHornerPreset()">
+                        <option value="ex4">Naloga 4 (str. 8): x⁵ − 8x⁴ + 22x³ − 26x² + 21x − 18</option>
+                        <option value="ex16">Naloga 16 (str. 9): Kubični polinom x³ − 3x + 2</option>
+                        <option value="ex17num">Naloga 17 števec (str. 9): −x³ − 2x² + 4x + 8</option>
+                        <option value="beam_zero">Prevoj / ničla momenta: x³ − 6x² + 11x − 6</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button class="btn btn-outline" onclick="runHorner(false)">Preveri x₀</button>
+                    <button class="btn btn-success" onclick="runHorner(true)">Avtomatski razcep</button>
+                </div>
+            </div>
+
+            <div id="res-horn" class="result-panel" style="display:none;"></div>
+            <div id="steps-horn" class="steps-panel" style="display:none;"></div>
+
+            <div class="canvas-box" style="height:380px; margin-top:16px;">
+                <canvas id="canvas-horn" class="plot-canvas"></canvas>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- ZAVIHEK 4: NAKLON CESTE, PARABOLIČNI LOK MOSTU & DILATACIJA     -->
+        <!-- =============================================================== -->
+        <section id="sec-arch" class="tab-section">
+            <div class="toolbar">
+                <div class="field">
+                    <label>Izberi inženirski problem (Poglavje 1.2):</label>
+                    <select id="arch-mode" onchange="toggleArchMode()">
+                        <option value="bridge">Inženirski primer 1.3 (str. 11): Parabolični nosilni lok mostu</option>
+                        <option value="road">Inženirski primer 1.2 (str. 11): Naklon ceste, odstotki (%) in kot vzpona</option>
+                        <option value="therm">Inženirski primer 1.1 (str. 10): Toplotno raztezanje in dilatacijska reža</option>
+                    </select>
+                </div>
+
+                <div class="field" id="f-arch-1">
+                    <label id="lbl-arch-1">Razpon mostu L [m]:</label>
+                    <input type="number" id="inp-arch-1" value="40" step="any" style="width:100px;" oninput="calcArch()">
+                </div>
+                <div class="field" id="f-arch-2">
+                    <label id="lbl-arch-2">Višina temena h [m]:</label>
+                    <input type="number" id="inp-arch-2" value="10" step="any" style="width:100px;" oninput="calcArch()">
+                </div>
+                <div class="field" id="f-arch-3">
+                    <label id="lbl-arch-3">Odčitek na razdalji x [m]:</label>
+                    <input type="number" id="inp-arch-3" value="5" step="any" style="width:100px;" oninput="calcArch()">
+                </div>
+                <button class="btn btn-success" onclick="calcArch()">Izračunaj in nariši</button>
+            </div>
+
+            <div class="canvas-box" style="height:400px;">
+                <canvas id="canvas-arch" class="plot-canvas"></canvas>
+            </div>
+
+            <div id="res-arch" class="result-panel" style="display:none;"></div>
+            <div id="steps-arch" class="steps-panel" style="display:none;"></div>
+        </section>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    if (typeof window.initPortal === 'function') initPortal('osnove');
+
+    let activeTab = 'cent';
+    let currentCplxOp = 'roti';
+
+    function setContext(html) {
+        const box = document.getElementById('context-box');
+        if (html) {
+            box.innerHTML = html.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            box.style.display = 'block';
+        } else {
+            box.style.display = 'none';
+        }
+    }
+
+    function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.sub-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        document.getElementById(`sec-${tab}`).classList.add('active');
+
+        if (tab === 'cent') calcCentroid();
+        else if (tab === 'cplx') runComplexOp(currentCplxOp);
+        else if (tab === 'horn') runHorner(true);
+        else calcArch();
+    }
+
+    // =========================================================================
+    // 1. TEŽIŠČE SESTAVLJENEGA PREREZA (Inženirski primer 1.4, str. 12–13)
+    // =========================================================================
+    let rectParts = [
+        { x: 0, y: 0, b: 20, h: 60, hole: false },
+        { x: 20, y: 0, b: 40, h: 20, hole: false }
+    ];
+
+    const CENT_PRESETS = {
+        L_script: {
+            parts: [{ x: 0, y: 0, b: 20, h: 60, hole: false }, { x: 20, y: 0, b: 40, h: 20, hole: false }],
+            info: '<strong>Inženirski primer 1.4 iz skripte (str. 12–13):</strong> Betonski L-profil sestavljata navpični pravokotnik $20\\times 60\\text{ cm}$ v izhodišču in vodoravni pravokotnik $40\\times 20\\text{ cm}$ priključen desno spodaj ($x_0=20$). Skupno težišče leži v točki $T(22, 22)\\text{ cm}$ (zunaj samega betona!).'
+        },
+        T_beam: {
+            parts: [{ x: 25, y: 0, b: 30, h: 50, hole: false }, { x: 0, y: 50, b: 80, h: 15, hole: false }],
+            info: '<strong>Gradbeni kontekst (AB T-nosilec):</strong> Simetrični nosilec z rebrom $30\\times 50\\text{ cm}$ in sodelujočo pasnico plošče $80\\times 15\\text{ cm}$. Zaradi zgornje plošče se težišče pomakne navzgor.'
+        },
+        I_sym: {
+            parts: [
+                { x: 0, y: 0, b: 50, h: 15, hole: false },
+                { x: 17.5, y: 15, b: 15, h: 50, hole: false },
+                { x: 10, y: 65, b: 30, h: 15, hole: false }
+            ],
+            info: '<strong>Asimetrični prednapeti I-nosilec:</strong> Spodnja pasnica je širša zaradi namestitve prednapetih kablov v natezni coni.'
+        },
+        box_hole: {
+            parts: [{ x: 0, y: 0, b: 60, h: 80, hole: false }, { x: 12, y: 18, b: 36, h: 50, hole: true }],
+            info: '<strong>Škatlasti prerez z odprtino:</strong> Izrez (luknjo) pri izračunu težišča upoštevamo z <em>negativno ploščino</em> ($A_2 < 0$).'
+        }
+    };
+
+    function renderRectInputs() {
+        const host = document.getElementById('rects-list');
+        host.innerHTML = '';
+        rectParts.forEach((p, idx) => {
+            const row = document.createElement('div');
+            row.className = 'rect-row';
+            row.style.borderLeft = p.hole ? '4px solid #dc2626' : '4px solid #2563eb';
+            row.innerHTML = `
+                <strong>${p.hole ? 'Izrez' : 'Del'} ${idx + 1}</strong>
+                <label>x₀:<input type="number" value="${p.x}" step="any" onchange="updRect(${idx},'x',this.value)"></label>
+                <label>y₀:<input type="number" value="${p.y}" step="any" onchange="updRect(${idx},'y',this.value)"></label>
+                <label>b:<input type="number" value="${p.b}" min="0.1" step="any" onchange="updRect(${idx},'b',this.value)"></label>
+                <label>h:<input type="number" value="${p.h}" min="0.1" step="any" onchange="updRect(${idx},'h',this.value)"></label>
+                <label style="display:flex;align-items:center;gap:3px;cursor:pointer;">
+                    <input type="checkbox" ${p.hole ? 'checked' : ''} onchange="updRect(${idx},'hole',this.checked)">Luknja
+                </label>
+                <button class="btn btn-outline" style="padding:4px 8px;" onclick="delRect(${idx})">✕</button>
+            `;
+            host.appendChild(row);
+        });
+    }
+
+    function updRect(idx, key, val) {
+        rectParts[idx][key] = key === 'hole' ? Boolean(val) : (parseFloat(val) || 0);
+        renderRectInputs();
+        calcCentroid();
+    }
+
+    function addRectPart(isHole) {
+        rectParts.push({ x: 0, y: 0, b: 20, h: 20, hole: isHole });
+        renderRectInputs();
+        calcCentroid();
+    }
+
+    function delRect(idx) {
+        if (rectParts.length <= 1) return;
+        rectParts.splice(idx, 1);
+        renderRectInputs();
+        calcCentroid();
+    }
+
+    function loadCentroidPreset() {
+        const key = document.getElementById('preset-cent').value;
+        if (!CENT_PRESETS[key]) return;
+        rectParts = CENT_PRESETS[key].parts.map(p => ({ ...p }));
+        setContext(CENT_PRESETS[key].info);
+        renderRectInputs();
+        calcCentroid();
+    }
+
+    function calcCentroid() {
+        const resBox = document.getElementById('res-cent');
+        const stepsBox = document.getElementById('steps-cent');
+
+        let sumA = 0, sumAx = 0, sumAy = 0;
+        const details = rectParts.map((p, i) => {
+            const sign = p.hole ? -1 : 1;
+            const A = sign * Math.abs(p.b * p.h);
+            const xi = p.x + p.b / 2;
+            const yi = p.y + p.h / 2;
+            sumA += A;
+            sumAx += A * xi;
+            sumAy += A * yi;
+            return { ...p, idx: i + 1, A, xi, yi };
+        });
+
+        if (Math.abs(sumA) < 1e-9 || sumA < 0) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = '<span style="color:#b91c1c; font-weight:600;">Skupna ploščina prereza mora biti pozitivna!</span>';
+            return;
+        }
+
+        const xT = sumAx / sumA;
+        const yT = sumAy / sumA;
+
+        // Vztrajnostna momenta Ix in Iy glede na težiščni osi (Steinerjev izrek)
+        let Ix = 0, Iy = 0;
+        details.forEach(d => {
+            const sign = d.hole ? -1 : 1;
+            const ixOwn = sign * (d.b * Math.pow(d.h, 3)) / 12;
+            const iyOwn = sign * (d.h * Math.pow(d.b, 3)) / 12;
+            Ix += ixOwn + d.A * Math.pow(d.yi - yT, 2);
+            Iy += iyOwn + d.A * Math.pow(d.xi - xT, 2);
+        });
+
+        resBox.style.display = 'block';
+        renderLatex(resBox,
+            `A_{\\text{skupaj}} = ${numToLatex(sumA, false)}\\text{ cm}^2, \\qquad T(x_T,\\; y_T) = \\left(${numToLatex(xT, true)},\\; ${numToLatex(yT, true)}\\right)\\text{ cm} \\approx (${xT.toFixed(2)},\\; ${yT.toFixed(2)})\\text{ cm}`,
+            true
+        );
+
+        stepsBox.style.display = 'block';
+        stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Postopek izračuna težišča in vztrajnostnih momentov</h3>';
+        const partLines = details.map(d =>
+            `A_{${d.idx}} = ${numToLatex(d.A, false)}\\text{ cm}^2, \\quad T_{${d.idx}}(${numToLatex(d.xi, false)},\\; ${numToLatex(d.yi, false)})\\text{ cm}`
+        ).join(' \\\\ ');
+        const numXStr = details.map(d => `(${numToLatex(d.A, false)})\\cdot(${numToLatex(d.xi, false)})`).join(' + ');
+        const numYStr = details.map(d => `(${numToLatex(d.A, false)})\\cdot(${numToLatex(d.yi, false)})`).join(' + ');
+
+        [
+            { desc: '1. Ploščine in težišča posameznih pravokotnikov:', latex: `\\begin{aligned} ${partLines} \\end{aligned}` },
+            { desc: '2. Uteženo povprečje za x_T in y_T:', latex: `x_T = \\frac{\\sum A_i x_i}{\\sum A_i} = \\frac{${numXStr}}{${numToLatex(sumA, false)}} = ${numToLatex(xT, true)}\\text{ cm}, \\qquad y_T = \\frac{\\sum A_i y_i}{\\sum A_i} = \\frac{${numYStr}}{${numToLatex(sumA, false)}} = ${numToLatex(yT, true)}\\text{ cm}` },
+            { desc: '3. Težiščna vztrajnostna momenta prereza (po Steinerjevem izreku za trdnost):', latex: `I_x = \\sum \\left(\\frac{b_i h_i^3}{12} + A_i (y_i - y_T)^2\\right) \\approx ${Ix.toFixed(1)}\\text{ cm}^4, \\qquad I_y \\approx ${Iy.toFixed(1)}\\text{ cm}^4` }
+        ].forEach(st => {
+            const div = document.createElement('div'); div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+            stepsBox.appendChild(div);
+            renderLatex(div.querySelector('.step-math'), st.latex, true);
+        });
+
+        drawCentroidCanvas(details, xT, yT);
+    }
+
+    function drawCentroidCanvas(details, xT, yT) {
+        const canvas = document.getElementById('canvas-cent');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+
+        let minX = Math.min(0, xT), maxX = Math.max(10, xT);
+        let minY = Math.min(0, yT), maxY = Math.max(10, yT);
+        details.forEach(d => {
+            minX = Math.min(minX, d.x); maxX = Math.max(maxX, d.x + d.b);
+            minY = Math.min(minY, d.y); maxY = Math.max(maxY, d.y + d.h);
+        });
+
+        const pad = 52;
+        const scale = Math.min((w - 2 * pad) / Math.max(1, maxX - minX), (h - 2 * pad) / Math.max(1, maxY - minY));
+        const offX = (w - (maxX - minX) * scale) * 0.5;
+        const offY = (h - (maxY - minY) * scale) * 0.5;
+        const toX = (x) => offX + (x - minX) * scale;
+        const toY = (y) => h - offY - (y - minY) * scale;
+
+        // Koordinatni osi x in y
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(20, toY(0)); ctx.lineTo(w - 20, toY(0));
+        ctx.moveTo(toX(0), 20); ctx.lineTo(toX(0), h - 20);
+        ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.fillText('x [cm]', w - 48, toY(0) - 6);
+        ctx.fillText('y [cm]', toX(0) + 6, 26);
+
+        // Najprej polni deli, nato izrezi (luknje)
+        [...details].sort((a, b) => (a.hole ? 1 : 0) - (b.hole ? 1 : 0)).forEach(d => {
+            const rx = toX(d.x), ry = toY(d.y + d.h);
+            const rw = d.b * scale, rh = d.h * scale;
+            ctx.fillStyle = d.hole ? '#ffffff' : 'rgba(148, 163, 184, 0.35)';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeStyle = d.hole ? '#dc2626' : '#1e293b';
+            ctx.lineWidth = 2;
+            if (d.hole) ctx.setLineDash([5, 4]);
+            ctx.strokeRect(rx, ry, rw, rh);
+            ctx.setLineDash([]);
+        });
+
+        // Delna težišča T_i
+        details.forEach(d => {
+            const px = toX(d.xi), py = toY(d.yi);
+            ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a'; ctx.fill();
+            ctx.font = 'bold 12px Segoe UI, sans-serif';
+            ctx.fillText(`T_${d.idx}`, px + 7, py - 5);
+        });
+
+        // Težiščni osi in skupno težišče T (rdeče, kot na sliki str. 13!)
+        const tx = toX(xT), ty = toY(yT);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(220, 38, 38, 0.5)';
+        ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(20, ty); ctx.lineTo(w - 20, ty);
+        ctx.moveTo(tx, 20); ctx.lineTo(tx, h - 20);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath(); ctx.arc(tx, ty, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.fillText(`T(${Number(xT.toFixed(2))}, ${Number(yT.toFixed(2))})`, tx + 10, ty - 10);
+    }
+
+    // =========================================================================
+    // 2. KOMPLEKSNA ŠTEVILA V GAUSSOVI RAVNINI (Razdelek 3.3.4, str. 72–74)
+    // =========================================================================
+    const CPLX_PRESETS = {
+        rot_i: { z1: [3, 2], z2: [1, 3], op: 'roti', info: '<strong>Geometrijska interpretacija iz skripte (str. 73–74):</strong> Množenje kompleksnega števila $z_1$ z imaginarno enoto $i$ pomeni <em>rotacijo vektorja za $90^\\circ$</em> v nasprotni smeri urinega kazalca, konjugiranje $\\bar{z}_1$ pa <em>zrcaljenje</em> preko realne osi.' },
+        ex313: { z1: [5, -10], z2: [1, -2], op: 'div', info: '<strong>Primer 3.13 (1) iz skripte (str. 73):</strong> Ulomek $\\frac{5 - 10i}{1 - 2i}$ razrešimo z množenjem števca in imenovalca s konjugirano vrednostjo imenovalca $1 + 2i$, kar da realno število $5$.' },
+        vaja14: { z1: [5, 0], z2: [1, -2], op: 'div', info: '<strong>Vaja 14 iz skripte (str. 79–80):</strong> Deljenje $\\frac{5}{1 - 2i} = 1 + 2i$. Če za $z_1$ vpišete $2 + i$ in kliknete potenco $n=2$, dobite še prvi člen $(2+i)^2 = 3 + 4i$.' },
+        sum_par: { z1: [4, 1.5], z2: [1.5, 3], op: 'add', info: '<strong>Seštevanje kompleksnih števil (str. 73):</strong> Vsota $z_1 + z_2$ v Gaussovi ravnini ustreza vektorskemu seštevanju po pravilu paralelograma.' },
+        quad: { z1: [3, 2], z2: [1, 3], op: 'quad', qe: [1, 4, 5], info: '<strong>Primer 3.13 (2) iz skripte (str. 73):</strong> Kvadratna enačba $x^2 + 4x + 5 = 0$ ima negativno diskriminanto $D = -4$, zato sta rešitvi konjugirano kompleksni števili $x_{1,2} = -2 \\pm i$.' }
+    };
+
+    function cFmt(re, im, useFrac) {
+        const rZero = Math.abs(re) < 1e-9, iZero = Math.abs(im) < 1e-9;
+        if (rZero && iZero) return '0';
+        const rStr = rZero ? '' : numToLatex(re, useFrac);
+        if (iZero) return rStr;
+        const absIm = Math.abs(im);
+        const iCoef = Math.abs(absIm - 1) < 1e-9 ? '' : numToLatex(absIm, useFrac);
+        const sign = im >= 0 ? (rZero ? '' : ' + ') : (rZero ? '-' : ' - ');
+        return `${rStr}${sign}${iCoef}i`;
+    }
+
+    function loadComplexPreset() {
+        const key = document.getElementById('preset-cplx').value;
+        const p = CPLX_PRESETS[key];
+        if (!p) return;
+        document.getElementById('z1-re').value = p.z1[0];
+        document.getElementById('z1-im').value = p.z1[1];
+        document.getElementById('z2-re').value = p.z2[0];
+        document.getElementById('z2-im').value = p.z2[1];
+        if (p.qe) {
+            document.getElementById('qe-a').value = p.qe[0];
+            document.getElementById('qe-b').value = p.qe[1];
+            document.getElementById('qe-c').value = p.qe[2];
+        }
+        setContext(p.info);
+        runComplexOp(p.op);
+    }
+
+    function runComplexOp(op) {
+        currentCplxOp = op;
+        const useFrac = document.getElementById('cplx-frac').checked;
+        const a = parseFloat(document.getElementById('z1-re').value) || 0;
+        const b = parseFloat(document.getElementById('z1-im').value) || 0;
+        const c = parseFloat(document.getElementById('z2-re').value) || 0;
+        const d = parseFloat(document.getElementById('z2-im').value) || 0;
+
+        const resBox = document.getElementById('res-cplx');
+        const stepsBox = document.getElementById('steps-cplx');
+        const vecs = [];
+        let poly = null;
+        let resTex = '', steps = [];
+
+        const mod1 = Math.hypot(a, b), arg1 = (Math.atan2(b, a) * 180 / Math.PI).toFixed(1);
+
+        if (op === 'add' || op === 'sub') {
+            const sgn = op === 'add' ? 1 : -1;
+            const rx = a + sgn * c, ry = b + sgn * d;
+            resTex = `z_1 ${op === 'add' ? '+' : '-'} z_2 = (${cFmt(a, b, useFrac)}) ${op === 'add' ? '+' : '-'} (${cFmt(c, d, useFrac)}) = ${cFmt(rx, ry, useFrac)}`;
+            steps.push({ desc: 'Seštevanje / odštevanje realnih in imaginarnih komponent:', latex: `|z_1| = \\sqrt{a^2+b^2} = ${mod1.toFixed(3)}, \\quad \\varphi_1 = ${arg1}^\\circ, \\qquad |z_{\\text{rez}}| = ${Math.hypot(rx, ry).toFixed(3)}` });
+            vecs.push({ x: a, y: b, col: '#2563eb', lbl: 'z₁' }, { x: c, y: d, col: '#d97706', lbl: 'z₂' }, { x: rx, y: ry, col: '#9333ea', lbl: op === 'add' ? 'z₁+z₂' : 'z₁−z₂', w: 3.6 });
+            if (op === 'add') poly = [[0,0], [a,b], [rx,ry], [c,d]];
+        } else if (op === 'mul') {
+            const rx = a * c - b * d, ry = a * d + b * c;
+            resTex = `z_1 \\cdot z_2 = (${cFmt(a, b, useFrac)})(${cFmt(c, d, useFrac)}) = ${cFmt(rx, ry, useFrac)}`;
+            steps.push({ desc: 'Upoštevanje pravila i² = −1 (modula se zmnožita, kota seštejeta):', latex: `(ac - bd) + i(ad + bc) = (${numToLatex(a*c, useFrac)} - (${numToLatex(b*d, useFrac)})) + i(${numToLatex(a*d, useFrac)} + ${numToLatex(b*c, useFrac)}) = ${cFmt(rx, ry, useFrac)}` });
+            vecs.push({ x: a, y: b, col: '#2563eb', lbl: 'z₁' }, { x: c, y: d, col: '#d97706', lbl: 'z₂' }, { x: rx, y: ry, col: '#16a34a', lbl: 'z₁·z₂', w: 3.6 });
+        } else if (op === 'div') {
+            const denom = c * c + d * d;
+            if (denom < 1e-11) {
+                resTex = '\\text{Deljenje z } 0 \\text{ ni definirano!}';
+            } else {
+                const numRe = a * c + b * d, numIm = b * c - a * d;
+                const rx = numRe / denom, ry = numIm / denom;
+                resTex = `\\frac{z_1}{z_2} = \\frac{${cFmt(a, b, useFrac)}}{${cFmt(c, d, useFrac)}} = ${cFmt(rx, ry, useFrac)}`;
+                steps.push({
+                    desc: 'Razširitev ulomka s konjugirano vrednostjo imenovalca z̄₂ = c − d·i (Pravilo 3.7):',
+                    latex: `\\frac{z_1 \\cdot \\bar{z}_2}{z_2 \\cdot \\bar{z}_2} = \\frac{(${cFmt(a, b, useFrac)})(${cFmt(c, -d, useFrac)})}{(${numToLatex(c, useFrac)})^2 + (${numToLatex(d, useFrac)})^2} = \\frac{${cFmt(numRe, numIm, useFrac)}}{${numToLatex(denom, useFrac)}} = ${cFmt(rx, ry, useFrac)}`
+                });
+                vecs.push({ x: a, y: b, col: '#2563eb', lbl: 'z₁' }, { x: c, y: d, col: '#d97706', lbl: 'z₂' }, { x: rx, y: ry, col: '#16a34a', lbl: 'z₁/z₂', w: 3.6 });
+            }
+        } else if (op === 'roti') {
+            const rotX = -b, rotY = a;
+            resTex = `z_1 = ${cFmt(a, b, useFrac)}, \\qquad i \\cdot z_1 = ${cFmt(rotX, rotY, useFrac)} \\;(+90^\\circ), \\qquad \\bar{z}_1 = ${cFmt(a, -b, useFrac)} \\;(\\text{zrcaljenje})`;
+            steps.push({
+                desc: 'Modul, polarni kot, rotacija za 90° in konjugiranje (str. 73–74):',
+                latex: `|z_1| = \\sqrt{(${numToLatex(a, useFrac)})^2 + (${numToLatex(b, useFrac)})^2} = ${mod1.toFixed(4)}, \\qquad \\varphi = ${arg1}^\\circ`
+            });
+            vecs.push(
+                { x: a, y: b, col: '#2563eb', lbl: 'z₁' },
+                { x: rotX, y: rotY, col: '#16a34a', lbl: 'i·z₁ (+90°)', w: 3.5 },
+                { x: a, y: -b, col: '#dc2626', lbl: 'z̄₁ (konjug.)', dashed: true }
+            );
+        } else if (op === 'pow') {
+            const n = Math.max(1, Math.min(12, parseInt(document.getElementById('z-pow-n').value) || 2));
+            const rPow = Math.pow(mod1, n);
+            const ang = Math.atan2(b, a) * n;
+            const rx = rPow * Math.cos(ang), ry = rPow * Math.sin(ang);
+            resTex = `z_1^{${n}} = (${cFmt(a, b, useFrac)})^{${n}} = ${cFmt(rx, ry, useFrac)}`;
+            steps.push({ desc: 'De Moivreov obrazec v polarnem zapisu:', latex: `|z_1|^{${n}} = ${rPow.toFixed(4)}, \\qquad n\\cdot\\varphi = ${(ang * 180 / Math.PI).toFixed(1)}^\\circ` });
+            vecs.push({ x: a, y: b, col: '#2563eb', lbl: 'z₁' }, { x: rx, y: ry, col: '#9333ea', lbl: `z₁^${n}`, w: 3.6 });
+        } else if (op === 'quad') {
+            const A = parseFloat(document.getElementById('qe-a').value) || 1;
+            const B = parseFloat(document.getElementById('qe-b').value) || 0;
+            const C = parseFloat(document.getElementById('qe-c').value) || 0;
+            const D = B * B - 4 * A * C;
+            if (D >= 0) {
+                const x1 = (-B + Math.sqrt(D)) / (2 * A), x2 = (-B - Math.sqrt(D)) / (2 * A);
+                resTex = `D = ${numToLatex(D, useFrac)} \\ge 0 \\quad \\Rightarrow \\quad x_1 = ${numToLatex(x1, useFrac)}, \\; x_2 = ${numToLatex(x2, useFrac)}`;
+                vecs.push({ x: x1, y: 0, col: '#16a34a', lbl: 'x₁' }, { x: x2, y: 0, col: '#2563eb', lbl: 'x₂' });
+            } else {
+                const re = -B / (2 * A), im = Math.sqrt(-D) / (2 * Math.abs(A));
+                resTex = `D = ${numToLatex(D, useFrac)} < 0 \\quad \\Rightarrow \\quad x_{1,2} = ${numToLatex(re, useFrac)} \\pm ${Math.abs(im - 1) < 1e-9 ? '' : numToLatex(im, useFrac)}i`;
+                steps.push({ desc: 'Konjugirano kompleksni ničli (zrcalni preko realne osi):', latex: `x_{1,2} = \\frac{-(${numToLatex(B, useFrac)}) \\pm \\sqrt{${numToLatex(D, useFrac)}}}{2\\cdot(${numToLatex(A, useFrac)})} = ${cFmt(re, im, useFrac)} \\;\\text{ in }\\; ${cFmt(re, -im, useFrac)}` });
+                vecs.push({ x: re, y: im, col: '#9333ea', lbl: 'x₁' }, { x: re, y: -im, col: '#dc2626', lbl: 'x₂ = x̄₁' });
+            }
+        }
+
+        resBox.style.display = 'block';
+        renderLatex(resBox, resTex, true);
+
+        stepsBox.style.display = steps.length ? 'block' : 'none';
+        stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Podrobnosti izračuna</h3>';
+        steps.forEach(st => {
+            const div = document.createElement('div'); div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">${st.desc}</div><div class="step-math"></div>`;
+            stepsBox.appendChild(div);
+            renderLatex(div.querySelector('.step-math'), st.latex, true);
+        });
+
+        drawComplexCanvas(vecs, poly);
+    }
+
+    function drawComplexCanvas(vecs, poly) {
+        const canvas = document.getElementById('canvas-cplx');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+
+        let maxC = 4;
+        vecs.forEach(v => { maxC = Math.max(maxC, Math.abs(v.x), Math.abs(v.y)); });
+        const lim = Math.ceil(maxC * 1.25);
+        const s = Math.min(w, h) * 0.41 / lim;
+        const cx = w * 0.5, cy = h * 0.5;
+        const toX = (x) => cx + x * s, toY = (y) => cy - y * s;
+
+        // Mreža
+        const step = lim > 12 ? Math.ceil(lim / 6) : (lim > 6 ? 2 : 1);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+        ctx.font = '11px Consolas, monospace'; ctx.fillStyle = '#64748b';
+        for (let g = -lim; g <= lim; g += step) {
+            ctx.beginPath(); ctx.moveTo(toX(g), 16); ctx.lineTo(toX(g), h - 16); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(16, toY(g)); ctx.lineTo(w - 16, toY(g)); ctx.stroke();
+            if (g !== 0) {
+                ctx.textAlign = 'center'; ctx.fillText(g.toString(), toX(g), cy + 15);
+                ctx.textAlign = 'right'; ctx.fillText(g + 'i', cx - 6, toY(g) + 4);
+            }
+        }
+
+        // Osi Re in Im
+        ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(14, cy); ctx.lineTo(w - 14, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, 14); ctx.lineTo(cx, h - 14); ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'right'; ctx.fillText('Re', w - 16, cy - 8);
+        ctx.textAlign = 'left'; ctx.fillText('Im', cx + 8, 24);
+
+        if (poly) {
+            ctx.beginPath();
+            poly.forEach((p, i) => { if (i === 0) ctx.moveTo(toX(p[0]), toY(p[1])); else ctx.lineTo(toX(p[0]), toY(p[1])); });
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(147, 51, 234, 0.12)'; ctx.fill();
+            ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9333ea'; ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        vecs.forEach(v => {
+            const px = toX(v.x), py = toY(v.y);
+            ctx.save();
+            ctx.strokeStyle = v.col; ctx.fillStyle = v.col; ctx.lineWidth = v.w || 2.6;
+            if (v.dashed) ctx.setLineDash([6, 4]);
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+            ctx.setLineDash([]);
+
+            const ang = Math.atan2(py - cy, px - cx);
+            if (Math.hypot(px - cx, py - cy) > 10) {
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(px - 10 * Math.cos(ang - 0.4), py - 10 * Math.sin(ang - 0.4));
+                ctx.lineTo(px - 10 * Math.cos(ang + 0.4), py - 10 * Math.sin(ang + 0.4));
+                ctx.closePath(); ctx.fill();
+            } else {
+                ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.font = 'bold 13px Segoe UI, sans-serif';
+            ctx.textAlign = v.x >= 0 ? 'left' : 'right';
+            ctx.fillText(`${v.lbl} (${Number(v.x.toFixed(2))}${v.y >= 0 ? '+' : ''}${Number(v.y.toFixed(2))}i)`, px + (v.x >= 0 ? 8 : -8), py - 8);
+            ctx.restore();
+        });
+    }
+
+    // =========================================================================
+    // 3. HORNERJEVA SHEMA IN RAZCEP POLINOMA (str. 8, Naloga 4)
+    // =========================================================================
+    const HORN_PRESETS = {
+        ex4: { c: '1, -8, 22, -26, 21, -18', x0: 2, info: '<strong>Naloga 4 iz skripte (str. 8):</strong> Polinom $p(x) = x^5 - 8x^4 + 22x^3 - 26x^2 + 21x - 18$ ima enojno ničlo $x_1 = 2$, dvojno ničlo $x_{2,3} = 3$ ter nerazcepljiv kvadratni faktor $(x^2 + 1)$ s kompleksnima ničlama $\\pm i$.' },
+        ex16: { c: '1, 0, -3, 2', x0: -2, info: '<strong>Naloga 16 iz skripte (str. 9):</strong> Polinom $p(x) = x^3 - 3x + 2$ (pozor na ničelni koeficient pred $x^2$!) se razcepi v $(x + 2)(x - 1)^2$.' },
+        ex17num: { c: '-1, -2, 4, 8', x0: 2, info: '<strong>Naloga 17 iz skripte (str. 9 – števec racionalne funkcije):</strong> Razcep polinoma $-x^3 - 2x^2 + 4x + 8 = -(x - 2)(x + 2)^2$.' },
+        beam_zero: { c: '1, -6, 11, -6', x0: 1, info: '<strong>Tri realne celoštevilske ničle:</strong> $p(x) = (x - 1)(x - 2)(x - 3)$.' }
+    };
+
+    function loadHornerPreset() {
+        const key = document.getElementById('preset-horn').value;
+        if (!HORN_PRESETS[key]) return;
+        document.getElementById('horn-coeffs').value = HORN_PRESETS[key].c;
+        document.getElementById('horn-x0').value = HORN_PRESETS[key].x0;
+        setContext(HORN_PRESETS[key].info);
+        runHorner(true);
+    }
+
+    function hornerStep(coeffs, r) {
+        const carry = [null];
+        const out = [coeffs[0]];
+        for (let i = 1; i < coeffs.length; i++) {
+            const prod = out[i - 1] * r;
+            carry.push(prod);
+            out.push(coeffs[i] + prod);
+        }
+        return { r, top: coeffs, carry, bottom: out, rem: out[out.length - 1] };
+    }
+
+    function polyToTex(coeffs) {
+        const deg = coeffs.length - 1;
+        const parts = [];
+        coeffs.forEach((c, idx) => {
+            if (Math.abs(c) < 1e-10) return;
+            const p = deg - idx;
+            const sgn = c >= 0 ? (parts.length ? ' + ' : '') : (parts.length ? ' - ' : '-');
+            const absC = Math.abs(c);
+            const cStr = (Math.abs(absC - 1) < 1e-10 && p > 0) ? '' : numToLatex(absC, true);
+            const xStr = p === 0 ? '' : (p === 1 ? 'x' : `x^{${p}}`);
+            parts.push(`${sgn}${cStr}${xStr}`);
+        });
+        return parts.length ? parts.join('') : '0';
+    }
+
+    function renderHornerHtmlTable(stepObj) {
+        const deg = stepObj.top.length - 1;
+        const hdr = `<tr><th>x₀</th>${stepObj.top.map((_, i) => `<th>x<sup>${deg - i}</sup></th>`).join('')}</tr>`;
+        const r1 = `<tr><td></td>${stepObj.top.map(v => `<td>${Number(v.toFixed(4))}</td>`).join('')}</tr>`;
+        const r2 = `<tr><td><strong>${Number(stepObj.r.toFixed(4))}</strong></td>${stepObj.carry.map(v => `<td>${v === null ? '' : Number(v.toFixed(4))}</td>`).join('')}</tr>`;
+        const r3 = `<tr><td><strong>Kvocient / Ost.</strong></td>${stepObj.bottom.map((v, i) => {
+            const isLast = i === stepObj.bottom.length - 1;
+            const cls = isLast && Math.abs(v) < 1e-8 ? 'horner-zero' : '';
+            return `<td class="${cls}">${Number(v.toFixed(4))}</td>`;
+        }).join('')}</tr>`;
+        return `<table class="horner-table">${hdr}${r1}${r2}${r3}</table>`;
+    }
+
+    function runHorner(autoFactor) {
+        const raw = document.getElementById('horn-coeffs').value.split(',').map(s => parseFloat(s.trim())).filter(v => !isNaN(v));
+        const resBox = document.getElementById('res-horn');
+        const stepsBox = document.getElementById('steps-horn');
+        if (raw.length < 2 || Math.abs(raw[0]) < 1e-11) {
+            resBox.style.display = 'block';
+            resBox.innerHTML = '<span style="color:#b91c1c;">Vnesite vsaj dva koeficienta (vodilni koeficient ne sme biti 0).</span>';
+            return;
+        }
+
+        stepsBox.style.display = 'block';
+        stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Tabele Hornerjevega algoritma</h3>';
+        const roots = [];
+
+        if (!autoFactor) {
+            const x0 = parseFloat(document.getElementById('horn-x0').value) || 0;
+            const st = hornerStep(raw, x0);
+            stepsBox.innerHTML += renderHornerHtmlTable(st);
+            resBox.style.display = 'block';
+            renderLatex(resBox, `p(x) = ${polyToTex(raw)} \\quad \\Rightarrow \\quad p(${numToLatex(x0, true)}) = ${numToLatex(st.rem, true)} ${Math.abs(st.rem) < 1e-8 ? '\\;(\\text{NIČLA!})' : ''}`, true);
+            if (Math.abs(st.rem) < 1e-8) roots.push(x0);
+        } else {
+            let cur = [...raw];
+            const tablesHtml = [];
+
+            // Poišči racionalne / celoštevilske kandidate p/q
+            const getCandidates = (arr) => {
+                const last = Math.round(Math.abs(arr[arr.length - 1]));
+                const first = Math.round(Math.abs(arr[0]));
+                const cands = new Set([0]);
+                const pDivs = [], qDivs = [1];
+                for (let d = 1; d <= Math.min(200, Math.max(1, last)); d++) if (last % d === 0) pDivs.push(d);
+                for (let q = 1; q <= Math.min(20, Math.max(1, first)); q++) if (first % q === 0) qDivs.push(q);
+                pDivs.forEach(p => qDivs.forEach(q => { cands.add(p / q); cands.add(-p / q); }));
+                return Array.from(cands);
+            };
+
+            let foundAny = true;
+            while (cur.length > 3 && foundAny) {
+                foundAny = false;
+                const cands = getCandidates(cur);
+                for (const r of cands) {
+                    const st = hornerStep(cur, r);
+                    if (Math.abs(st.rem) < 1e-7) {
+                        roots.push(r);
+                        tablesHtml.push(renderHornerHtmlTable(st));
+                        cur = st.bottom.slice(0, -1);
+                        foundAny = true;
+                        break;
+                    }
+                }
+            }
+
+            // Če ostane kvadratni polinom a*x^2 + b*x + c, ga rešimo eksaktno
+            let remTex = '';
+            if (cur.length === 3) {
+                const [A, B, C] = cur;
+                const D = B * B - 4 * A * C;
+                if (D >= -1e-9) {
+                    const r1 = (-B + Math.sqrt(Math.max(0, D))) / (2 * A);
+                    const r2 = (-B - Math.sqrt(Math.max(0, D))) / (2 * A);
+                    const st1 = hornerStep(cur, r1);
+                    tablesHtml.push(renderHornerHtmlTable(st1));
+                    roots.push(r1, r2);
+                    cur = [A];
+                } else {
+                    const normQ = cur.map(v => v / A);
+                    remTex = `(${polyToTex(normQ)})`;
+                    cur = [A];
+                }
+            } else if (cur.length === 2) {
+                const r = -cur[1] / cur[0];
+                roots.push(r);
+                cur = [cur[0]];
+            } else if (cur.length > 3) {
+                const lead = cur[0];
+                remTex = `(${polyToTex(cur.map(v => v / lead))})`;
+                cur = [lead];
+            }
+
+            stepsBox.innerHTML += tablesHtml.length ? tablesHtml.join('') : '<p>Polinom nima racionalnih celoštevilskih ničel.</p>';
+
+            // Združi večkratnosti ničel za lep zapis (x - r)^k
+            const grouped = [];
+            roots.forEach(r => {
+                const ex = grouped.find(g => Math.abs(g.r - r) < 1e-5);
+                if (ex) ex.m++; else grouped.push({ r, m: 1 });
+            });
+
+            const leadC = raw[0];
+            const leadStr = Math.abs(leadC - 1) < 1e-9 ? '' : (Math.abs(leadC + 1) < 1e-9 ? '-' : numToLatex(leadC, true));
+            const facStr = grouped.map(g => {
+                const base = Math.abs(g.r) < 1e-9 ? 'x' : `(x ${g.r > 0 ? '-' : '+'} ${numToLatex(Math.abs(g.r), true)})`;
+                return g.m > 1 ? `${base}^{${g.m}}` : base;
+            }).join('');
+
+            resBox.style.display = 'block';
+            renderLatex(resBox, `p(x) = ${polyToTex(raw)} = ${leadStr}${facStr}${remTex}`, true);
+        }
+
+        drawHornerPolyCanvas(raw, roots);
+    }
+
+    function drawHornerPolyCanvas(coeffs, roots) {
+        const canvas = document.getElementById('canvas-horn');
+        if (!canvas) return;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (rect.width < 20) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const w = rect.width, h = rect.height;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+
+        const padL = 54, padR = 20, padT = 20, padB = 32;
+        const pw = w - padL - padR, ph = h - padT - padB;
+
+        const evalP = (x) => coeffs.reduce((acc, c) => acc * x + c, 0);
+        let xMin = roots.length ? Math.min(...roots) - 1.5 : -4;
+        let xMax = roots.length ? Math.max(...roots) + 1.5 : 4;
+        if (xMax - xMin < 3) { xMin -= 1.5; xMax += 1.5; }
+
+        const ys = [];
+        for (let i = 0; i <= 160; i++) {
+            const xv = xMin + (i / 160) * (xMax - xMin);
+            ys.push(evalP(xv));
+        }
+        let yMin = Math.min(0, ...ys), yMax = Math.max(0, ...ys);
+        const ySp = Math.max(2, yMax - yMin);
+        yMin -= 0.15 * ySp; yMax += 0.15 * ySp;
+
+        const toX = (x) => padL + ((x - xMin) / (xMax - xMin)) * pw;
+        const toY = (y) => padT + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.4;
+        const y0 = toY(0);
+        ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + pw, y0); ctx.stroke();
+        if (xMin <= 0 && xMax >= 0) {
+            const x0 = toX(0); ctx.beginPath(); ctx.moveTo(x0, padT); ctx.lineTo(x0, padT + ph); ctx.stroke();
+        }
+
+        ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        for (let i = 0; i <= 220; i++) {
+            const xv = xMin + (i / 220) * (xMax - xMin);
+            const px = toX(xv), py = toY(evalP(xv));
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        roots.forEach(r => {
+            const px = toX(r);
+            ctx.beginPath(); ctx.arc(px, y0, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626'; ctx.fill();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#dc2626'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`x=${Number(r.toFixed(2))}`, px, y0 - 10);
+        });
+        ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(padL, padT, pw, ph);
+    }
+
+    // =========================================================================
+    // 4. NAKLON CESTE, PARABOLIČNI LOK MOSTU & TOPLOTNI RAZTEZEK (str. 10–12)
+    // =========================================================================
+    function toggleArchMode() {
+        const mode = document.getElementById('arch-mode').value;
+        const l1 = document.getElementById('lbl-arch-1'), i1 = document.getElementById('inp-arch-1');
+        const l2 = document.getElementById('lbl-arch-2'), i2 = document.getElementById('inp-arch-2');
+        const l3 = document.getElementById('lbl-arch-3'), i3 = document.getElementById('inp-arch-3');
+
+        if (mode === 'bridge') {
+            l1.textContent = 'Razpon mostu L [m]:'; i1.value = 40;
+            l2.textContent = 'Višina temena h [m]:'; i2.value = 10;
+            l3.textContent = 'Odčitek višine pri x [m]:'; i3.value = 5;
+            setContext('<strong>Inženirski primer 1.3 iz skripte (str. 11–12):</strong> Parabolični nosilni lok mostu z ničlama $x_1 = 0$ in $x_2 = L$ ter temenom $T(L/2, h)$ ima enačbo $y(x) = a x(x - L)$.');
+        } else if (mode === 'road') {
+            l1.textContent = 'Horiz. razdalja d [m]:'; i1.value = 200;
+            l2.textContent = 'Višinska razlika h [m]:'; i2.value = 15;
+            l3.textContent = 'Odčitek višine pri x [m]:'; i3.value = 80;
+            setContext('<strong>Inženirski primer 1.2 iz skripte (str. 11):</strong> Povezava med smernim koeficientom premice $k = \\frac{h}{d}$, inženirskim naklonom v odstotkih $p = k\\cdot 100\\%$ in kotom vzpona $\\alpha = \\arctan(k)$.');
+        } else {
+            l1.textContent = 'Začetna dolžina L₀ [m]:'; i1.value = 40;
+            l2.textContent = 'Sprememba temp. ΔT [°C]:'; i2.value = 50;
+            l3.textContent = 'Koef. α [×10⁻⁵ / °C] (jeklo=1.2):'; i3.value = 1.2;
+            setContext('<strong>Inženirski primer 1.1 iz skripte (str. 10):</strong> Zaradi temperaturnih sprememb se jekleni in betonski mostovi raztezajo po zakonu $\\Delta L = \\alpha \\cdot L_0 \\cdot \\Delta T$, kar določa minimalno širino dilatacijske reže.');
+        }
+        calcArch();
+    }
+
+    function calcArch() {
+        const mode = document.getElementById('arch-mode').value;
+        const v1 = parseFloat(document.getElementById('inp-arch-1').value) || 1;
+        const v2 = parseFloat(document.getElementById('inp-arch-2').value) || 1;
+        const v3 = parseFloat(document.getElementById('inp-arch-3').value) || 0;
+
+        const resBox = document.getElementById('res-arch');
+        const stepsBox = document.getElementById('steps-arch');
+        const canvas = document.getElementById('canvas-arch');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(280, rect.width), h = Math.max(260, rect.height);
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+
+        resBox.style.display = 'block';
+        stepsBox.style.display = 'block';
+        stepsBox.innerHTML = '<h3 style="margin-bottom:10px;">Izpeljava po korakih</h3>';
+
+        const padL = 60, padR = 40, padT = 40, padB = 46;
+        const pw = w - padL - padR, ph = h - padT - padB;
+
+        if (mode === 'bridge') {
+            const L = Math.max(1, v1), H = v2, xQ = Math.max(0, Math.min(L, v3));
+            const a = -4 * H / (L * L);
+            const b = 4 * H / L;
+            const yQ = a * xQ * (xQ - L);
+
+            renderLatex(resBox,
+                `y(x) = ${a.toFixed(4)}x^2 + ${b.toFixed(4)}x, \\qquad y(${xQ}\\text{ m}) = ${yQ.toFixed(3)}\\text{ m}`,
+                true
+            );
+            const div = document.createElement('div'); div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">Ničelna oblika kvadratne funkcije skozi (0,0), (${L},0) in teme (${L/2}, ${H}):</div><div class="step-math"></div>`;
+            stepsBox.appendChild(div);
+            renderLatex(div.querySelector('.step-math'),
+                `y = a(x - 0)(x - ${L}) \\;\\xrightarrow{T(${L/2},\\; ${H})}\\; a = -\\frac{4h}{L^2} = ${numToLatex(a, true)}`,
+                true
+            );
+
+            // Izris mostnega loka s paličnimi vešalkami (kot na naslovnici skripte!)
+            const toX = (x) => padL + (x / L) * pw;
+            const toY = (y) => padT + ph - (y / Math.max(1, H * 1.25)) * ph;
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(toX(0) - 10, toY(0), 20, 36);
+            ctx.fillRect(toX(L) - 10, toY(0), 20, 36);
+
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(toX(0) - 18, toY(0)); ctx.lineTo(toX(L) + 18, toY(0)); ctx.stroke();
+
+            // Vešalke
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.2;
+            for (let k = 1; k < 12; k++) {
+                const xv = (k / 12) * L, yv = a * xv * (xv - L);
+                ctx.beginPath(); ctx.moveTo(toX(xv), toY(0)); ctx.lineTo(toX(xv), toY(yv)); ctx.stroke();
+            }
+
+            // Parabola loka
+            ctx.strokeStyle = '#1e3a8a'; ctx.lineWidth = 4;
+            ctx.beginPath();
+            for (let i = 0; i <= 120; i++) {
+                const xv = (i / 120) * L, yv = a * xv * (xv - L);
+                if (i === 0) ctx.moveTo(toX(xv), toY(yv)); else ctx.lineTo(toX(xv), toY(yv));
+            }
+            ctx.stroke();
+
+            // Iskana višina pri xQ
+            ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(toX(xQ), toY(0)); ctx.lineTo(toX(xQ), toY(yQ)); ctx.stroke();
+            ctx.beginPath(); ctx.arc(toX(xQ), toY(yQ), 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#dc2626'; ctx.fill();
+            ctx.font = 'bold 13px Segoe UI, sans-serif';
+            ctx.fillText(`y(${xQ} m) = ${yQ.toFixed(3)} m`, toX(xQ) + 10, toY(yQ) - 8);
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillText(`Teme T(${L/2}, ${H} m)`, toX(L/2) - 45, toY(H) - 10);
+        }
+        else if (mode === 'road') {
+            const d = Math.max(0.1, v1), H = v2, xQ = Math.max(0, Math.min(d, v3));
+            const k = H / d, pct = k * 100, alpha = Math.atan(k) * 180 / Math.PI;
+            const yQ = k * xQ;
+
+            renderLatex(resBox,
+                `k = ${k.toFixed(4)}, \\qquad \\text{naklon } p = ${pct.toFixed(2)}\\%, \\qquad \\alpha = \\arctan(k) = ${alpha.toFixed(2)}^\\circ, \\qquad y(${xQ}\\text{ m}) = ${yQ.toFixed(2)}\\text{ m}`,
+                true
+            );
+            const div = document.createElement('div'); div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">Enačba premice poteka ceste skozi izhodišče:</div><div class="step-math"></div>`;
+            stepsBox.appendChild(div);
+            renderLatex(div.querySelector('.step-math'), `y(x) = k \\cdot x = \\frac{${H}}{${d}} x = ${k.toFixed(4)}x`, true);
+
+            const xA = padL, yBase = padT + ph * 0.85, xB = padL + pw, yTop = padT + ph * 0.2;
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.10)';
+            ctx.beginPath(); ctx.moveTo(xA, yBase); ctx.lineTo(xB, yBase); ctx.lineTo(xB, yTop); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(xA, yBase); ctx.lineTo(xB, yBase); ctx.lineTo(xB, yTop); ctx.closePath(); ctx.stroke();
+
+            const px = xA + (xQ / d) * pw, py = yBase - (xQ / d) * (yBase - yTop);
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.font = 'bold 13px Segoe UI, sans-serif';
+            ctx.fillText(`x = ${xQ} m → h = ${yQ.toFixed(2)} m`, px + 8, py - 10);
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillText(`α = ${alpha.toFixed(2)}° (${pct.toFixed(2)} %)`, xA + 55, yBase - 10);
+            ctx.fillText(`d = ${d} m`, xA + pw * 0.45, yBase + 22);
+            ctx.fillText(`h = ${H} m`, xB - 70, (yBase + yTop) * 0.5);
+        }
+        else {
+            const L0 = v1, dT = v2, alphaE5 = v3;
+            const dL_m = (alphaE5 * 1e-5) * L0 * dT;
+            const dL_mm = dL_m * 1000;
+            const Lnew = L0 + dL_m;
+
+            renderLatex(resBox,
+                `\\Delta L = \\alpha \\cdot L_0 \\cdot \\Delta T = ${dL_mm.toFixed(2)}\\text{ mm}, \\qquad L_{\\text{končna}} = ${Lnew.toFixed(5)}\\text{ m}`,
+                true
+            );
+            const div = document.createElement('div'); div.className = 'step-item';
+            div.innerHTML = `<div class="step-desc">Izračun toplotnega raztezka (Inženirski primer 1.1):</div><div class="step-math"></div>`;
+            stepsBox.appendChild(div);
+            renderLatex(div.querySelector('.step-math'),
+                `\\Delta L = (${alphaE5}\\cdot 10^{-5}\\text{ K}^{-1}) \\cdot ${L0}\\text{ m} \\cdot ${dT}\\text{ K} = ${dL_m.toFixed(5)}\\text{ m} = ${dL_mm.toFixed(2)}\\text{ mm}`,
+                true
+            );
+
+            // Skica nosilca in povečane dilatacijske reže
+            const yMid = padT + ph * 0.45;
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(padL, yMid, pw * 0.72, 42);
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+            ctx.strokeRect(padL, yMid, pw * 0.72, 42);
+
+            ctx.fillStyle = dL_mm >= 0 ? 'rgba(220, 38, 38, 0.35)' : 'rgba(37, 99, 235, 0.35)';
+            ctx.fillRect(padL + pw * 0.72, yMid, pw * 0.14, 42);
+            ctx.strokeStyle = '#dc2626';
+            ctx.strokeRect(padL + pw * 0.72, yMid, pw * 0.14, 42);
+
+            ctx.fillStyle = '#0f172a'; ctx.font = 'bold 13px Segoe UI, sans-serif';
+            ctx.fillText(`Osnovni nosilec L₀ = ${L0} m`, padL + 16, yMid + 26);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillText(`ΔL = ${dL_mm.toFixed(2)} mm (dilatacija pri ΔT = ${dT} °C)`, padL + pw * 0.65, yMid - 12);
+        }
+    }
+
+    function generateShareQr() {
+        if (typeof showQrForParams !== 'function') return;
+        showQrForParams({ tab: activeTab });
+    }
+
+    window.addEventListener('resize', () => switchTab(activeTab));
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderRectInputs();
+        const params = getQueryParams();
+        if (params.tab && ['cent', 'cplx', 'horn', 'arch'].includes(params.tab)) {
+            switchTab(params.tab);
+        } else {
+            loadCentroidPreset();
+        }
+    });
+</script>
+</body>
+</html>

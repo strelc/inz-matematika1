@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linearna algebra in matrike – VŠGI Kranj</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        .eigen-canvas-wrap {
+            margin-top: 16px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px;
+            display: none;
+            text-align: center;
+        }
+        #eigen-canvas { width: 100%; max-width: 520px; height: 320px; border: 1px solid #e2e8f0; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="app-nav"></div>
+
+<main class="main-wrap">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h1 style="margin:0;">Linearna algebra, matrike in tenzorji (Poglavje 3)</h1>
+            <button class="btn btn-outline" onclick="generateShareQr()">🔗 QR koda za skripto</button>
+        </div>
+
+        <!-- Zgornja orodna vrstica -->
+        <div class="toolbar" style="margin-top:16px;">
+            <div class="field" style="flex: 2.2; min-width: 260px;">
+                <label>Primeri in vaje iz skripte (Poglavje 3.1 – 3.3):</label>
+                <select id="preset-select" onchange="applyPreset()">
+                    <option value="">-- Izberi primer iz skripte --</option>
+                    <optgroup label="Inženirski primeri iz skripte (VŠGI Kranj)">
+                        <option value="ing310">Inž. primer 3.10 (str. 69): Tenzor napetosti [80, 20; 20, 50] MPa in smer armature</option>
+                        <option value="ing39">Inž. primer 3.9 (str. 68): Potresna resonanca 2-etažne stavbe (ω₁, ω₂)</option>
+                        <option value="ing313">Inž. primer 3.13 (str. 75): Glavne vztrajnostne osi 3×3 tenzorja J</option>
+                        <option value="ing37_38">Inž. primera 3.7 & 3.8 (str. 64–65): Togostna matrika K, podajnost K⁻¹ ter Veter & Sneg</option>
+                        <option value="ing31">Inž. primer 3.1 (str. 49): Popis stroškov materiala hiš A, B, C (cᵀ · K)</option>
+                        <option value="ing33">Inž. primer 3.3 (str. 51): Statično ravnovesje – sili v dveh jeklenicah (45° in 30°)</option>
+                        <option value="ing34">Inž. primer 3.4 (str. 52): Receptura za 1000 kg betonske mešanice</option>
+                        <option value="ing36">Inž. primer 3.6 (str. 59): Geodetska ploščina parcele z determinanto</option>
+                    </optgroup>
+                    <optgroup label="Šolski primeri in vaje iz skripte">
+                        <option value="pr314">Primer 3.14 (str. 74): Ortogonalna diagonalizacija A = Q·D·Qᵀ za [9, −2; −2, 6]</option>
+                        <option value="pr311">Primera 3.11 & 3.12 (str. 67, 70): Diagonalizacija 3×3 z dvojno λ=2 in potenca A^k</option>
+                        <option value="pr32">Primer 3.2 (str. 52): Nedoločen sistem 3×4 z Gauss-Jordanovo metodo (prosti t)</option>
+                        <option value="pr36">Primer 3.6 (str. 60): Reševanje sistema s Cramerjevim pravilom</option>
+                        <option value="pr37_38">Primera 3.7 & 3.8 (str. 61–62): Inverz 3×3 z Gauss-Jordanom in metodo kofaktorjev</option>
+                        <option value="pr34">Primer 3.4 (str. 56): Determinanta matrike 4×4 z Gaussovo eliminacijo (det = −2)</option>
+                        <option value="vaja1">Vaja 1 (str. 77): Matrična enačba X · A = B (množenje z desne!)</option>
+                        <option value="vaja11">Vaja 11 (str. 78): Potenciranje matrike A⁵ z diagonalizacijo PDP⁻¹</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="field">
+                <label>Dimenzija A (m × n):</label>
+                <div style="display:flex; gap:4px; align-items:center;">
+                    <input type="number" id="rA" value="2" min="1" max="6" style="width:56px" onchange="resizeGrids()"> ×
+                    <input type="number" id="cA" value="2" min="1" max="6" style="width:56px" onchange="resizeGrids()">
+                </div>
+            </div>
+
+            <div class="field">
+                <label>Dimenzija B (p × q):</label>
+                <div style="display:flex; gap:4px; align-items:center;">
+                    <input type="number" id="rB" value="2" min="1" max="6" style="width:56px" onchange="resizeGrids()"> ×
+                    <input type="number" id="cB" value="1" min="1" max="6" style="width:56px" onchange="resizeGrids()">
+                </div>
+            </div>
+
+            <div class="field">
+                <label>Zapis števil:</label>
+                <label style="display:flex; align-items:center; gap:6px; height:38px; color:#1e293b; cursor:pointer;">
+                    <input type="checkbox" id="use-fractions" checked onchange="rerunLast()"> Točni ulomki
+                </label>
+            </div>
+        </div>
+
+        <!-- Razlaga gradbenega primera -->
+        <div id="context-box" class="eng-context"></div>
+
+        <!-- Vnos matrik A in B -->
+        <div class="matrices-area">
+            <div class="matrix-panel">
+                <h3 style="margin-bottom:10px;">Matrika A</h3>
+                <div id="grid-a" class="matrix-brackets"></div>
+                <div style="margin-top:10px; display:flex; gap:6px; justify-content:center;">
+                    <button class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="fillRandom('a')">Naključno</button>
+                    <button class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="fillZero('a')">Ničle</button>
+                </div>
+            </div>
+
+            <div class="matrix-panel">
+                <h3 style="margin-bottom:10px;">Matrika / Vektor B</h3>
+                <div id="grid-b" class="matrix-brackets"></div>
+                <div style="margin-top:10px; display:flex; gap:6px; justify-content:center;">
+                    <button class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="fillRandom('b')">Naključno</button>
+                    <button class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="fillZero('b')">Ničle</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gumbi za vse operacije iz 3. poglavja skripte -->
+        <div class="op-grid">
+            <button class="btn btn-success" onclick="runOp('solve')">Sistem A·X = B (Gauss & Rouché-Capelli)</button>
+            <button class="btn btn-success" onclick="runOp('cramer')">Cramerjevo pravilo</button>
+            <button class="btn btn-accent" onclick="runOp('diag')">Lastne vrednosti, PDP⁻¹ & QDQᵀ</button>
+            <button class="btn" onclick="runOp('det')">Sled sl(A) & det(A) (Sarrus/Gauss)</button>
+            <button class="btn" onclick="runOp('inv')">Inverz A⁻¹ (Gauss & Kofaktorji)</button>
+            <button class="btn" onclick="runOp('solveRight')">Enačba X·A = B (z desne)</button>
+            <button class="btn" onclick="runOp('rref')">Rang & RREF(A)</button>
+            <button class="btn" onclick="runOp('mul')">A · B</button>
+            <button class="btn" onclick="runOp('add')">A + B</button>
+            <button class="btn" onclick="runOp('sub')">A − B</button>
+            <button class="btn" onclick="runOp('trans')">Aᵀ</button>
+            <div style="display:flex; align-items:center; gap:4px; background:#e2e8f0; padding:4px 8px; border-radius:6px;">
+                <span style="font-size:0.84rem; font-weight:600;">k =</span>
+                <input type="number" id="scalar-k" value="5" style="width:54px; padding:4px;">
+                <button class="btn" style="padding:6px 9px;" onclick="runOp('scale')">k·A</button>
+                <button class="btn btn-accent" style="padding:6px 9px;" onclick="runOp('pow')">Aᵏ</button>
+            </div>
+        </div>
+
+        <!-- Izpis rezultata, vizualizacije lastnih smeri in postopka -->
+        <div id="result-box" class="result-panel" style="display:none;">
+            <h3 style="margin-bottom:12px;">Končni rezultat</h3>
+            <div id="result-latex"></div>
+        </div>
+
+        <div id="eigen-vis-box" class="eigen-canvas-wrap">
+            <div style="font-weight:600; font-size:0.92rem; color:#1e293b; margin-bottom:8px;">
+                Geometrijski prikaz glavnih osi / lastnih vektorjev (v₁, v₂) v ravnini:
+            </div>
+            <canvas id="eigen-canvas"></canvas>
+        </div>
+
+        <div id="steps-box" class="steps-panel" style="display:none;">
+            <h3 style="margin-bottom:12px;">Postopek po korakih (po pravilih iz skripte)</h3>
+            <div id="steps-list"></div>
+        </div>
+    </div>
+</main>
+
+<script src="common.js"></script>
+<script>
+    initPortal('matrike');
+    let lastOp = null;
+
+    const PRESETS = {
+        ing310: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'diag', k: 2, frac: true,
+            A: [[80, 20], [20, 50]], B: [[0], [0]],
+            info: "<strong>Inženirski primer 3.10 iz skripte (str. 69 – Glavne napetosti in smer armature):</strong> Tenzor napetosti $T = \\begin{bmatrix}80 & 20\\\\20 & 50\\end{bmatrix}\\text{ MPa}$ ima glavni napetosti $\\sigma_1 = 90\\text{ MPa}$ in $\\sigma_2 = 40\\text{ MPa}$. Pripadajoči lastni vektor za maksimalni nateg je $\\vec{v}_1 = [2, 1]^T$ – armaturo položimo v tej smeri (pod kotom $\\approx 26.57^\\circ$)."
+        },
+        ing39: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'diag', k: 2, frac: true,
+            A: [[5, -2], [-2, 2]], B: [[0], [0]],
+            info: "<strong>Inženirski primer 3.9 iz skripte (str. 68–69 – Potresna resonanca 2-etažne stavbe):</strong> Lastni vrednosti matrike $A = M^{-1}K$ sta $\\lambda_1 = 6$ in $\\lambda_2 = 1$, od koder sta lastni krožni frekvenci $\\omega_1 = \\sqrt{6} \\approx 2.45\\text{ rad/s}$ in $\\omega_2 = \\sqrt{1} = 1.00\\text{ rad/s}$. Ker ima potres frekvenco $\\omega_p = 1\\text{ rad/s}$, pride do nevarne resonance!"
+        },
+        ing313: {
+            rA: 3, cA: 3, rB: 3, cB: 1, op: 'diag', k: 2, frac: true,
+            A: [[2, 0, 0], [0, 3, 1], [0, 1, 3]], B: [[0], [0], [0]],
+            info: "<strong>Inženirski primer 3.13 iz skripte (str. 75–76 – Glavne vztrajnostne osi):</strong> Simetrični vztrajnostni tenzor $J$ ima glavne vztrajnostne momente $J_1 = 4\\text{ kg m}^2$ (os $[0,1,1]^T$, najtežje vrtenje) ter $J_2 = J_3 = 2\\text{ kg m}^2$."
+        },
+        ing37_38: {
+            rA: 3, cA: 3, rB: 3, cB: 2, op: 'solve', k: 2, frac: true,
+            A: [[2, -1, 0], [-1, 2, -1], [0, -1, 2]],
+            B: [[4, 0], [0, 8], [0, 0]],
+            info: "<strong>Inženirska primera 3.7 in 3.8 iz skripte (str. 63–65 – Matrika podajnosti in superpozicija obtežb):</strong> Matrika $A = K$ je togostna matrika, v matriki $B = [\\vec{F}_1 | \\vec{F}_2]$ pa sta hkrati zapisani obtežbi <em>Veter</em> ($[4,0,0]^T\\text{ kN}$) in <em>Sneg</em> ($[0,8,0]^T\\text{ kN}$). Rešitev $X = K^{-1}F$ da pomike za oba primera hkrati (kliknite tudi gumb <em>Inverz A⁻¹</em> za matriko podajnosti $K^{-1}$!)."
+        },
+        ing31: {
+            rA: 1, cA: 3, rB: 3, cB: 3, op: 'mul', k: 2, frac: true,
+            A: [[100, 800, 150]],
+            B: [[50, 70, 10], [2, 3, 0.5], [10, 15, 2]],
+            info: "<strong>Inženirski primer 3.1 iz skripte (str. 49 – Popis stroškov materiala):</strong> Vrstični vektor cen $\\vec{c}^T = [100, 800, 150]\\text{ EUR}$ (beton, jeklo, les) pomnožimo z matriko količin $K$ za tri tipe hiš in dobimo stroške $[8100,\\; 11650,\\; 1700]\\text{ EUR}$."
+        },
+        ing33: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'solve', k: 2, frac: false,
+            A: [[-0.70710678, 0.8660254], [0.70710678, 0.5]],
+            B: [[0], [10]],
+            info: "<strong>Inženirski primer 3.3 iz skripte (str. 51–52 – Sile na vrveh):</strong> Ravnovesje bremena $G = 10\\text{ kN}$ na jeklenicah pod kotoma $45^\\circ$ in $30^\\circ$ da sistem, iz katerega dobimo sili $F_1 \\approx 8.966\\text{ kN}$ in $F_2 \\approx 7.321\\text{ kN}$."
+        },
+        ing34: {
+            rA: 3, cA: 3, rB: 3, cB: 1, op: 'solve', k: 2, frac: true,
+            A: [[1, 1, 1], [1, 1, -4], [1, -2, 0]],
+            B: [[1000], [0], [0]],
+            info: "<strong>Inženirski primer 3.4 iz skripte (str. 52 – Betonska mešanica):</strong> Za $1000\\text{ kg}$ betona dobimo $x = \\frac{1600}{3} \\approx 533.3\\text{ kg}$ grobega peska, $y = \\frac{800}{3} \\approx 266.7\\text{ kg}$ finega peska in $z = 200\\text{ kg}$ cementa."
+        },
+        ing36: {
+            rA: 3, cA: 3, rB: 3, cB: 1, op: 'det', k: 2, frac: true,
+            A: [[0, 0, 1], [4, 2, 1], [2, 5, 1]], B: [[0],[0],[0]],
+            info: "<strong>Inženirski primer 3.6 iz skripte (str. 59 – Geodetska ploščina parcele):</strong> Determinanta oglišč $A(0,0), B(4,2), C(2,5)$ znaša $\\det D = 16$, ploščina trikotne parcele pa $P = \\frac{1}{2}|\\det D| = 8\\text{ m}^2$."
+        },
+        pr314: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'diag', k: 2, frac: true,
+            A: [[9, -2], [-2, 6]], B: [[0], [0]],
+            info: "<strong>Primer 3.14 iz skripte (str. 74–75 – Ortogonalna diagonalizacija simetrične matrike):</strong> Lastni vrednosti sta $\\lambda_1 = 10$ in $\\lambda_2 = 5$, lastna vektorja $[-2, 1]^T$ in $[1, 2]^T$ sta med seboj pravokotna, zato dobimo ortogonalni razcep $A = Q D Q^T$."
+        },
+        pr311: {
+            rA: 3, cA: 3, rB: 3, cB: 1, op: 'diag', k: 5, frac: true,
+            A: [[7, 0, 5], [-5, 2, -5], [-10, 0, -8]], B: [[0],[0],[0]],
+            info: "<strong>Primera 3.11 in 3.12 iz skripte (str. 67–71):</strong> Matrika ima dvojno lastno vrednost $\\lambda_{1,2} = 2$ (z dvema neodvisnima lastnima vektorjema!) in enojno $\\lambda_3 = -3$, zato je diagonalizabilna. Preizkusite tudi gumb $A^k$!"
+        },
+        pr32: {
+            rA: 3, cA: 4, rB: 3, cB: 1, op: 'solve', k: 2, frac: true,
+            A: [[1, 1, 1, -2], [2, 0, -2, -3], [0, 5, -1, -8]],
+            B: [[2], [4], [11]],
+            info: "<strong>Primer 3.2 iz skripte (str. 52–54 – Nedoločen sistem s 4 neznankami):</strong> Ker je $\\text{rang}(A) = \\text{rang}([A|b]) = 3 < 4$, ima sistem neskončno rešitev z enim prostim parametrom: $x = 1 + t,\\; y = 2 + \\frac{3}{2}t,\\; z = -1 - \\frac{1}{2}t$."
+        },
+        pr36: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'cramer', k: 2, frac: true,
+            A: [[2, -3], [1, 1]], B: [[7], [1]],
+            info: "<strong>Primer 3.6 iz skripte (str. 60 – Cramerjevo pravilo):</strong> $D = 5,\\; D_x = 10,\\; D_y = -5 \\Rightarrow x = 2,\\; y = -1$."
+        },
+        pr37_38: {
+            rA: 3, cA: 3, rB: 3, cB: 1, op: 'inv', k: 2, frac: true,
+            A: [[3, 0, 1], [-2, 1, -3], [2, 0, 1]], B: [[0],[0],[0]],
+            info: "<strong>Primera 3.7 in 3.8 iz skripte (str. 61–63):</strong> Spodaj sta izpisana oba postopka za izračun $A^{-1}$ – tako Gauss-Jordanova eliminacija $[A|I] \\to [I|A^{-1}]$ kot metoda matrike kofaktorjev $\\tilde{A}^T / \\det A$!"
+        },
+        pr34: {
+            rA: 4, cA: 4, rB: 4, cB: 1, op: 'det', k: 2, frac: true,
+            A: [[2, 3, -1, 0], [0, -1, 2, 4], [1, 2, 0, -1], [-1, 0, 4, -1]], B: [[0],[0],[0],[0]],
+            info: "<strong>Primer 3.4 iz skripte (str. 56–58):</strong> Izračun determinante $4\\times 4$ z Gaussovo eliminacijo ($\det A = -2$)."
+        },
+        vaja1: {
+            rA: 2, cA: 2, rB: 2, cB: 2, op: 'solveRight', k: 2, frac: true,
+            A: [[1, 1], [0, 2]], B: [[2, 0], [1, -1]],
+            info: "<strong>Vaja 1 iz skripte (str. 77, 79 – Matrična enačba $X\\cdot A + 2B = 3B \\Rightarrow X\\cdot A = B$):</strong> Ker stoji $A$ na desni strani neznanke $X$, moramo množiti z $A^{-1}$ <em>z desne</em>: $X = B \\cdot A^{-1}$."
+        },
+        vaja11: {
+            rA: 2, cA: 2, rB: 2, cB: 1, op: 'pow', k: 5, frac: true,
+            A: [[4, -2], [1, 1]], B: [[0],[0]],
+            info: "<strong>Vaja 11 iz skripte (str. 78–79):</strong> Potenciranje $A^5 = P D^5 P^{-1} = \\begin{bmatrix}454 & -422\\\\211 & -179\\end{bmatrix}$."
+        }
+    };
+
+    function buildGrid(id, rows, cols, values = null) {
+        const el = document.getElementById(id);
+        el.innerHTML = '';
+        el.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+        for (let i = 0; i < rows; i++) {
+            for (let j = 0; j < cols; j++) {
+                const inp = document.createElement('input');
+                inp.type = 'number'; inp.step = 'any';
+                inp.value = (values && values[i] && values[i][j] !== undefined) ? values[i][j] : (i === j ? 1 : 0);
+                el.appendChild(inp);
+            }
+        }
+    }
+
+    function readGrid(id, rows, cols) {
+        const inputs = document.querySelectorAll(`#${id} input`);
+        const M = [];
+        for (let i = 0; i < rows; i++) {
+            const row = [];
+            for (let j = 0; j < cols; j++) row.push(parseFloat(inputs[i * cols + j].value) || 0);
+            M.push(row);
+        }
+        return M;
+    }
+
+    function resizeGrids() {
+        const rA = parseInt(document.getElementById('rA').value) || 2;
+        const cA = parseInt(document.getElementById('cA').value) || 2;
+        const rB = parseInt(document.getElementById('rB').value) || 2;
+        const cB = parseInt(document.getElementById('cB').value) || 1;
+        buildGrid('grid-a', rA, cA);
+        buildGrid('grid-b', rB, cB);
+    }
+
+    function fillRandom(which) {
+        const r = parseInt(document.getElementById(which === 'a' ? 'rA' : 'rB').value);
+        const c = parseInt(document.getElementById(which === 'a' ? 'cA' : 'cB').value);
+        const vals = Array.from({length: r}, () => Array.from({length: c}, () => Math.floor(Math.random() * 11) - 5));
+        buildGrid('grid-' + which, r, c, vals);
+    }
+
+    function fillZero(which) {
+        const r = parseInt(document.getElementById(which === 'a' ? 'rA' : 'rB').value);
+        const c = parseInt(document.getElementById(which === 'a' ? 'cA' : 'cB').value);
+        buildGrid('grid-' + which, r, c, Array.from({length: r}, () => Array(c).fill(0)));
+    }
+
+    function applyPreset(presetKey = null) {
+        const key = presetKey || document.getElementById('preset-select').value;
+        if (!key || !PRESETS[key]) return;
+        const p = PRESETS[key];
+        document.getElementById('rA').value = p.rA;
+        document.getElementById('cA').value = p.cA;
+        document.getElementById('rB').value = p.rB;
+        document.getElementById('cB').value = p.cB;
+        if (p.k) document.getElementById('scalar-k').value = p.k;
+        document.getElementById('use-fractions').checked = p.frac;
+
+        buildGrid('grid-a', p.rA, p.cA, p.A);
+        buildGrid('grid-b', p.rB, p.cB, p.B);
+
+        const ctxBox = document.getElementById('context-box');
+        if (p.info) {
+            ctxBox.innerHTML = p.info.replace(/\$([^$]+)\$/g, (_, tex) =>
+                window.katex ? katex.renderToString(tex, { throwOnError: false }) : tex
+            );
+            ctxBox.style.display = 'block';
+        } else { ctxBox.style.display = 'none'; }
+        runOp(p.op);
+    }
+
+    function rerunLast() { if (lastOp) runOp(lastOp); }
+    function addStep(stepsArr, desc, latex) { stepsArr.push({ desc, latex }); }
+
+    function isSymmetric(A) {
+        const n = A.length;
+        if (n !== A[0].length) return false;
+        for (let i = 0; i < n; i++)
+            for (let j = i + 1; j < n; j++)
+                if (Math.abs(A[i][j] - A[j][i]) > 1e-8) return false;
+        return true;
+    }
+
+    // Gauss-Jordanova eliminacija z oznakami vrstic R_i kot v skripti (str. 53)
+    function computeRREF(inputM, useFrac, splitCol = -1) {
+        const M = inputM.map(r => [...r]);
+        const rows = M.length, cols = M[0].length;
+        const limitCols = splitCol > 0 ? splitCol : cols;
+        const steps = [], pivotCols = [];
+        let lead = 0, detSign = 1, detProd = 1;
+
+        addStep(steps, 'Začetna matrika:', matrixToLatex(M, useFrac, splitCol));
+
+        for (let r = 0; r < rows; r++) {
+            if (lead >= limitCols) break;
+            let i = r, maxVal = Math.abs(M[r][lead]);
+            for (let k = r + 1; k < rows; k++) {
+                if (Math.abs(M[k][lead]) > maxVal) { maxVal = Math.abs(M[k][lead]); i = k; }
+            }
+            if (maxVal < 1e-9) { detProd = 0; lead++; r--; continue; }
+
+            if (i !== r) {
+                [M[r], M[i]] = [M[i], M[r]];
+                detSign *= -1;
+                addStep(steps, 'Zamenjava vrstic (determinanta spremeni predznak):',
+                    `R_{${r+1}} \\leftrightarrow R_{${i+1}} \\quad \\longrightarrow \\quad ` + matrixToLatex(M, useFrac, splitCol));
+            }
+
+            const piv = M[r][lead];
+            detProd *= piv;
+            pivotCols.push(lead);
+
+            if (Math.abs(piv - 1) > 1e-9) {
+                for (let j = 0; j < cols; j++) M[r][j] /= piv;
+                addStep(steps, `Deljenje ${r+1}. vrstice za vodilno enko:`,
+                    `R_{${r+1}} \\rightarrow \\frac{1}{${numToLatex(piv, useFrac)}} R_{${r+1}} \\quad \\longrightarrow \\quad ` + matrixToLatex(M, useFrac, splitCol));
+            }
+
+            let changed = false;
+            const opsDesc = [];
+            for (let k = 0; k < rows; k++) {
+                if (k !== r && Math.abs(M[k][lead]) > 1e-9) {
+                    const factor = M[k][lead];
+                    for (let j = 0; j < cols; j++) M[k][j] -= factor * M[r][j];
+                    const signStr = factor >= 0 ? '-' : '+';
+                    opsDesc.push(`R_{${k+1}} \\rightarrow R_{${k+1}} ${signStr} ${numToLatex(Math.abs(factor), useFrac)} R_{${r+1}}`);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                addStep(steps, `Eliminacija v ${lead+1}. stolpcu:`, opsDesc.join(', \\; ') + ` \\quad \\longrightarrow \\quad ` + matrixToLatex(M, useFrac, splitCol));
+            }
+            lead++;
+        }
+
+        const det = (rows === limitCols && pivotCols.length === rows) ? detSign * detProd : 0;
+        return { rref: M, rank: pivotCols.length, pivotCols, det, steps };
+    }
+
+    function nullspaceVectors(M) {
+        const n = M.length;
+        const { rref, pivotCols } = computeRREF(M, false);
+        const freeCols = [];
+        for (let j = 0; j < n; j++) if (!pivotCols.includes(j)) freeCols.push(j);
+        if (freeCols.length === 0) freeCols.push(n - 1);
+
+        return freeCols.map(fCol => {
+            const v = Array(n).fill(0);
+            v[fCol] = 1;
+            pivotCols.forEach((pCol, rowIdx) => { if (pCol !== fCol) v[pCol] = -rref[rowIdx][fCol]; });
+            // Preoblikuj v lepa cela števila, če so koeficienti ulomki (npr. [-0.5, 1] -> [-1, 2])
+            for (let mult = 1; mult <= 12; mult++) {
+                const scaled = v.map(x => x * mult);
+                if (scaled.every(x => Math.abs(x - Math.round(x)) < 1e-5)) {
+                    return scaled.map(x => Math.round(x));
+                }
+            }
+            return v;
+        });
+    }
+
+    // Izris 2D glavnih smeri / smeri polaganja armature na Canvas
+    function drawEigen2DCanvas(vecs, lambdas, sym) {
+        const wrap = document.getElementById('eigen-vis-box');
+        if (!vecs || vecs.length !== 2 || vecs[0].length !== 2) {
+            wrap.style.display = 'none';
+            return;
+        }
+        wrap.style.display = 'block';
+        const canvas = document.getElementById('eigen-canvas');
+        const dpr = window.devicePixelRatio || 1;
+        const w = 500, h = 300;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+
+        const cx = w / 2, cy = h / 2, R = 105;
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(w - 20, cy); ctx.moveTo(cx, 20); ctx.lineTo(cx, h - 20); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = 'bold 12px Segoe UI, sans-serif';
+        ctx.fillText('x', w - 28, cy - 6); ctx.fillText('y', cx + 8, 28);
+
+        // Krog enotskih smeri
+        ctx.save(); ctx.strokeStyle = '#e2e8f0'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(cx, cy, R * 0.75, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+
+        const cols = ['#dc2626', '#2563eb'];
+        vecs.forEach((v, idx) => {
+            const len = Math.hypot(v[0], v[1]) || 1;
+            const ux = v[0] / len, uy = v[1] / len;
+            const angDeg = (Math.atan2(uy, ux) * 180 / Math.PI).toFixed(1);
+
+            // Nosilna premica glavne osi
+            ctx.save();
+            ctx.strokeStyle = idx === 0 ? 'rgba(220,38,38,0.28)' : 'rgba(37,99,235,0.28)';
+            ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(cx - ux * 135, cy + uy * 135); ctx.lineTo(cx + ux * 135, cy - uy * 135); ctx.stroke();
+            ctx.restore();
+
+            // Vektor v_i
+            const ex = cx + ux * R, ey = cy - uy * R;
+            ctx.strokeStyle = cols[idx]; ctx.fillStyle = cols[idx]; ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+            const a = Math.atan2(ey - cy, ex - cx);
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - 11 * Math.cos(a - 0.4), ey - 11 * Math.sin(a - 0.4));
+            ctx.lineTo(ex - 11 * Math.cos(a + 0.4), ey - 11 * Math.sin(a + 0.4));
+            ctx.closePath(); ctx.fill();
+
+            const tag = sym ? `v_${idx+1} (λ=${Number(lambdas[idx].toFixed(2))}, kot ${angDeg}°)` : `v_${idx+1} (λ=${Number(lambdas[idx].toFixed(2))})`;
+            ctx.font = 'bold 12.5px Segoe UI, sans-serif';
+            ctx.fillText(tag, ex + (ux >= 0 ? 8 : -135), ey + (uy >= 0 ? -8 : 16));
+        });
+    }
+
+    // Diagonalizacija A = PDP^-1 in Ortogonalna diagonalizacija A = QDQ^T (Poglavje 3.3)
+    function diagonalizeMatrix(A, useFrac) {
+        const n = A.length;
+        const steps = [];
+        if (n !== A[0].length || (n !== 2 && n !== 3)) {
+            throw new Error('Analitični izpis lastnih vrednosti in diagonalizacije je podprt za kvadratne matrike 2×2 in 3×3.');
+        }
+
+        const sym = isSymmetric(A);
+        const traceVal = A.reduce((s, row, i) => s + row[i], 0);
+        let lambdas = [];
+
+        if (n === 2) {
+            const det = A[0][0]*A[1][1] - A[0][1]*A[1][0];
+            const disc = traceVal*traceVal - 4*det;
+            addStep(steps, '1. Karakteristična enačba det(A − λI) = 0 (str. 66):',
+                `\\lambda^2 - (${numToLatex(traceVal, useFrac)})\\lambda + (${numToLatex(det, useFrac)}) = 0, \\qquad D = ${numToLatex(disc, useFrac)}`);
+            if (disc < -1e-9) {
+                const re = traceVal / 2, im = Math.sqrt(-disc) / 2;
+                addStep(steps, 'Kompleksni lastni vrednosti (Razdelek 3.3.4, str. 73):',
+                    `\\lambda_{1,2} = ${numToLatex(re, useFrac)} \\pm ${Math.abs(im-1)<1e-9 ? '' : numToLatex(im, useFrac)}i \\quad (\\text{nad } \\mathbb{R} \\text{ ni diagonalizabilna})`);
+                return {
+                    resLatex: `\\lambda_{1,2} = ${numToLatex(re, useFrac)} \\pm ${Math.abs(im-1)<1e-9 ? '' : numToLatex(im, useFrac)}i \\quad (\\text{kompleksni lastni vrednosti})`,
+                    steps, eigVecs: null
+                };
+            }
+            const sD = Math.sqrt(Math.max(0, disc));
+            lambdas = [(traceVal + sD)/2, (traceVal - sD)/2];
+        } else {
+            const c2 = traceVal;
+            const c1 = (A[0][0]*A[1][1] - A[0][1]*A[1][0]) + (A[0][0]*A[2][2] - A[0][2]*A[2][0]) + (A[1][1]*A[2][2] - A[1][2]*A[2][1]);
+            const c0 = math.det(A);
+            addStep(steps, '1. Karakteristični polinom det(A − λI) = 0:',
+                `-\\lambda^3 + (${numToLatex(c2, useFrac)})\\lambda^2 - (${numToLatex(c1, useFrac)})\\lambda + (${numToLatex(c0, useFrac)}) = 0`);
+
+            const p = c1 - (c2*c2)/3;
+            const q = -(2*c2*c2*c2)/27 + (c1*c2)/3 - c0;
+            const disc3 = (q/2)*(q/2) + (p/3)*(p/3)*(p/3);
+            if (disc3 > 1e-6) throw new Error('Matrika 3×3 ima kompleksni lastni vrednosti – nad ℝ ni diagonalizabilna.');
+
+            const r = Math.sqrt(Math.max(0, -p/3));
+            if (r < 1e-9) lambdas = [c2/3, c2/3, c2/3];
+            else {
+                const phi = Math.acos(Math.max(-1, Math.min(1, -q / (2*r*r*r))));
+                lambdas = [0, 1, 2].map(k => 2*r*Math.cos((phi + 2*Math.PI*k)/3) + c2/3);
+            }
+            lambdas.sort((a, b) => b - a);
+        }
+
+        const uniqueL = [];
+        lambdas.forEach(l => { if (!uniqueL.some(u => Math.abs(u - l) < 1e-5)) uniqueL.push(l); });
+
+        addStep(steps, '2. Lastne vrednosti in kontrola z invariantno sledjo sl(A) = ∑λ_i (Inž. primer 3.5, str. 54):',
+            lambdas.map((l, idx) => `\\lambda_{${idx+1}} = ${numToLatex(l, useFrac)}`).join(', \\quad ') +
+            ` \\qquad \\big(\\text{sl}(A) = ${numToLatex(traceVal, useFrac)}\\big)`);
+
+        const eigVecs = [], diagVals = [];
+        uniqueL.forEach(lam => {
+            const shifted = A.map((row, r) => row.map((val, c) => r === c ? val - lam : val));
+            let vecs = nullspaceVectors(shifted);
+            // Če je matrika simetrična in ima večkratno lastno vrednost, ortogonaliziraj bazna vektorja (Gram-Schmidt)
+            if (sym && vecs.length === 2) {
+                const u1 = vecs[0];
+                const dot12 = u1.reduce((s, x, k) => s + x * vecs[1][k], 0);
+                const norm1Sq = u1.reduce((s, x) => s + x * x, 0);
+                vecs[1] = vecs[1].map((x, k) => x - (dot12 / norm1Sq) * u1[k]);
+            }
+            vecs.forEach(v => {
+                if (eigVecs.length < n) { eigVecs.push(v); diagVals.push(lam); }
+            });
+            const vecsLatex = vecs.map(v => matrixToLatex(v.map(x => [x]), useFrac)).join(', \\; ');
+            addStep(steps, `Lastni vektorji za λ = ${numToLatex(lam, useFrac)} iz homogenega sistema (A − λI)v = 0:`, vecsLatex);
+        });
+
+        if (eigVecs.length < n) {
+            throw new Error('Matrika nima dovolj linearno neodvisnih lastnih vektorjev, zato NI diagonalizabilna (glej Vajo 10, str. 78).');
+        }
+
+        const D = Array.from({length: n}, (_, i) => Array.from({length: n}, (__, j) => i === j ? diagVals[i] : 0));
+        const P = Array.from({length: n}, (_, i) => Array.from({length: n}, (__, j) => eigVecs[j][i]));
+        const Pinv = math.inv(P);
+
+        let resLatex = `D = ${matrixToLatex(D, useFrac)}, \\qquad P = ${matrixToLatex(P, useFrac)}, \\qquad P^{-1} = ${matrixToLatex(Pinv, useFrac)}`;
+
+        // Če je matrika simetrična, dodaj še ortogonalno diagonalizacijo A = Q D Q^T (Razdelek 3.3.5, str. 74–75!)
+        if (sym) {
+            const normsSq = eigVecs.map(v => v.reduce((s, x) => s + x * x, 0));
+            const Qnum = Array.from({length: n}, (_, i) => Array.from({length: n}, (__, j) => eigVecs[j][i] / Math.sqrt(normsSq[j])));
+
+            let orthoTex = `Q = ${matrixToLatex(Qnum, false)}, \\quad A = Q \\cdot D \\cdot Q^T`;
+            // Če imajo vsi stolpci enako celoštevilsko dolžino √m (kot v Primeru 3.14 in Vaji 13!), izpiši še izpostavljeni faktor 1/m!
+            const m0 = Math.round(normsSq[0]);
+            if (normsSq.every(ns => Math.abs(ns - m0) < 1e-6) && eigVecs.every(v => v.every(x => Math.abs(x - Math.round(x)) < 1e-6))) {
+                const PT = Array.from({length: n}, (_, i) => Array.from({length: n}, (__, j) => P[j][i]));
+                orthoTex = `Q = \\frac{1}{\\sqrt{${m0}}}${matrixToLatex(P, true)} \\quad \\Longrightarrow \\quad A = Q D Q^T = \\frac{1}{${m0}}${matrixToLatex(P, true)}${matrixToLatex(D, useFrac)}${matrixToLatex(PT, true)}`;
+            }
+            addStep(steps, '3. Matrika je SIMETRIČNA (A = Aᵀ) → Ortogonalna diagonalizacija A = Q·D·Qᵀ (Pravilo 3.8, str. 74):', orthoTex);
+            if (n === 2) {
+                const ang = (Math.atan2(eigVecs[0][1], eigVecs[0][0]) * 180 / Math.PI).toFixed(2);
+                addStep(steps, 'Inženirska interpretacija glavnih osi / frekvenc:',
+                    `\\text{Smer glavne osi } \\vec{v}_1: \\; \\alpha = ${ang}^\\circ` +
+                    (diagVals.every(l => l > 0) ? `, \\qquad \\text{krožne frekvence } \\omega_i = \\sqrt{\\lambda_i}: \\; \\omega_1 = ${Math.sqrt(diagVals[0]).toFixed(3)},\\; \\omega_2 = ${Math.sqrt(diagVals[1]).toFixed(3)}\\text{ rad/s}` : ''));
+            }
+        }
+
+        return { resLatex, steps, D, P, Pinv, eigVecs, diagVals, sym };
+    }
+
+    function runOp(op) {
+        lastOp = op;
+        document.getElementById('eigen-vis-box').style.display = 'none';
+
+        const rA = parseInt(document.getElementById('rA').value);
+        const cA = parseInt(document.getElementById('cA').value);
+        const rB = parseInt(document.getElementById('rB').value);
+        const cB = parseInt(document.getElementById('cB').value);
+        const useFrac = document.getElementById('use-fractions').checked;
+
+        const A = readGrid('grid-a', rA, cA);
+        const B = readGrid('grid-b', rB, cB);
+        let finalLatex = '';
+        let steps = [];
+
+        try {
+            if (op === 'add' || op === 'sub') {
+                if (rA !== rB || cA !== cB) throw new Error('Za seštevanje in odštevanje morata imeti matriki A in B enaki dimenziji.');
+                const sgn = op === 'add' ? 1 : -1;
+                const C = A.map((row, i) => row.map((v, j) => v + sgn * B[i][j]));
+                finalLatex = `A ${op === 'add' ? '+' : '-'} B = ${matrixToLatex(C, useFrac)}`;
+                addStep(steps, 'Operacija po istoležnih komponentah:', `${matrixToLatex(A, useFrac)} ${op === 'add' ? '+' : '-'} ${matrixToLatex(B, useFrac)} = ${matrixToLatex(C, useFrac)}`);
+            }
+            else if (op === 'scale') {
+                const k = parseFloat(document.getElementById('scalar-k').value) || 0;
+                const C = A.map(row => row.map(v => k * v));
+                finalLatex = `${numToLatex(k, useFrac)} \\cdot A = ${matrixToLatex(C, useFrac)}`;
+            }
+            else if (op === 'trans') {
+                const T = Array.from({length: cA}, (_, j) => Array.from({length: rA}, (__, i) => A[i][j]));
+                finalLatex = `A^T = ${matrixToLatex(T, useFrac)}`;
+            }
+            else if (op === 'mul') {
+                if (cA !== rB) throw new Error(`Število stolpcev A (${cA}) mora biti enako številu vrstic B (${rB})! (Pravilo na str. 48)`);
+                const C = Array.from({length: rA}, () => Array(cB).fill(0));
+                for (let i = 0; i < rA; i++) {
+                    for (let j = 0; j < cB; j++) {
+                        const terms = [];
+                        for (let k = 0; k < cA; k++) {
+                            C[i][j] += A[i][k] * B[k][j];
+                            terms.push(`(${numToLatex(A[i][k], useFrac)})(${numToLatex(B[k][j], useFrac)})`);
+                        }
+                        addStep(steps, `Element (${i+1}, ${j+1}) – množenje ${i+1}. vrstice A z ${j+1}. stolpcem B:`,
+                            `c_{${i+1},${j+1}} = ${terms.join(' + ')} = ${numToLatex(C[i][j], useFrac)}`);
+                    }
+                }
+                finalLatex = `A \\cdot B = ${matrixToLatex(C, useFrac)}`;
+            }
+            else if (op === 'rref') {
+                const res = computeRREF(A, useFrac);
+                steps = res.steps;
+                finalLatex = `\\text{rang}(A) = ${res.rank}, \\qquad \\text{RREF}(A) = ${matrixToLatex(res.rref, useFrac)}`;
+            }
+            else if (op === 'det') {
+                if (rA !== cA) throw new Error('Sled in determinanta obstajata le za kvadratne matrike.');
+                const tr = A.reduce((s, row, i) => s + row[i], 0);
+                const res = computeRREF(A, useFrac);
+
+                addStep(steps, '1. Sled matrike sl(A) – vsota diagonalnih elementov (Razdelek 3.2.1, str. 54):',
+                    `\\text{sl}(A) = ${A.map((r, i) => `(${numToLatex(r[i], useFrac)})`).join(' + ')} = ${numToLatex(tr, useFrac)}`);
+
+                if (rA === 2) {
+                    const d2 = A[0][0]*A[1][1] - A[0][1]*A[1][0];
+                    addStep(steps, '2. Determinanta matrike 2×2 (ad − bc):',
+                        `\\det A = (${numToLatex(A[0][0], useFrac)})(${numToLatex(A[1][1], useFrac)}) - (${numToLatex(A[0][1], useFrac)})(${numToLatex(A[1][0], useFrac)}) = ${numToLatex(d2, useFrac)}`);
+                } else if (rA === 3) {
+                    const p1 = A[0][0]*A[1][1]*A[2][2], p2 = A[0][1]*A[1][2]*A[2][0], p3 = A[0][2]*A[1][0]*A[2][1];
+                    const m1 = A[2][0]*A[1][1]*A[0][2], m2 = A[2][1]*A[1][2]*A[0][0], m3 = A[2][2]*A[1][0]*A[0][1];
+                    const posSum = p1 + p2 + p3, negSum = m1 + m2 + m3;
+                    addStep(steps, '2. Sarrusovo pravilo za determinanto 3×3 (modre diagonale minus rdeče diagonale, str. 55):',
+                        `\\det A = \\big(${numToLatex(p1, useFrac)} + (${numToLatex(p2, useFrac)}) + (${numToLatex(p3, useFrac)})\\big) - \\big(${numToLatex(m1, useFrac)} + (${numToLatex(m2, useFrac)}) + (${numToLatex(m3, useFrac)})\\big) = ${numToLatex(posSum, useFrac)} - (${numToLatex(negSum, useFrac)}) = ${numToLatex(posSum - negSum, useFrac)}`);
+                }
+                res.steps.forEach(s => steps.push(s));
+                finalLatex = `\\text{sl}(A) = ${numToLatex(tr, useFrac)}, \\qquad \\det A = ${numToLatex(res.det, useFrac)}`;
+            }
+            else if (op === 'inv') {
+                if (rA !== cA) throw new Error('Inverz obstaja le za kvadratne matrike.');
+                const aug = A.map((row, i) => [...row, ...Array.from({length: rA}, (_, j) => i === j ? 1 : 0)]);
+                const res = computeRREF(aug, useFrac, rA);
+                if (res.rank < rA) throw new Error('Matrika je singularna (det A = 0), zato obrnljiva matrika A⁻¹ ne obstaja.');
+                const invM = res.rref.map(row => row.slice(rA));
+
+                // Za 2x2 in 3x3 izpiši še metodo kofaktorjev (Pravilo 3.4 & Primer 3.8, str. 61–63!)
+                if (rA === 2 || rA === 3) {
+                    const detA = math.det(A);
+                    const cof = Array.from({length: rA}, (_, i) => Array.from({length: rA}, (__, j) => {
+                        const sub = A.filter((_, r) => r !== i).map(row => row.filter((__, c) => c !== j));
+                        const mDet = sub.length === 1 ? sub[0][0] : math.det(sub);
+                        return ((i + j) % 2 === 0 ? 1 : -1) * mDet;
+                    }));
+                    const adj = Array.from({length: rA}, (_, i) => Array.from({length: rA}, (__, j) => cof[j][i]));
+                    addStep(steps, 'METODA A – Metoda kofaktorjev in adjungirane matrike (Primer 3.8, str. 62–63):',
+                        `\\det A = ${numToLatex(detA, useFrac)}, \\quad \\tilde{A} = ${matrixToLatex(cof, useFrac)}, \\quad A^{-1} = \\frac{1}{\\det A}\\tilde{A}^T = \\frac{1}{${numToLatex(detA, useFrac)}}${matrixToLatex(adj, useFrac)} = ${matrixToLatex(invM, useFrac)}`);
+                }
+                addStep(steps, 'METODA B – Gauss-Jordanova eliminacija [A | I] → [I | A⁻¹] (Primer 3.7, str. 61–62):', '');
+                res.steps.forEach(s => steps.push(s));
+                finalLatex = `A^{-1} = ${matrixToLatex(invM, useFrac)}`;
+            }
+            else if (op === 'cramer') {
+                if (rA !== cA) throw new Error('Cramerjevo pravilo velja le za kvadratne sisteme (n enačb z n neznankami, str. 60).');
+                if (rB !== rA || cB !== 1) throw new Error('Za Cramerjevo pravilo mora biti B stolpčni vektor dimenzije ' + rA + '×1.');
+                const D = math.det(A);
+                addStep(steps, '1. Determinanta matrike sistema D = det A:', `D = \\det ${matrixToLatex(A, useFrac)} = ${numToLatex(D, useFrac)}`);
+                if (Math.abs(D) < 1e-9) throw new Error('Determinanta sistema je D = 0 – sistem nima enolične rešitve, Cramerjevo pravilo ni uporabno!');
+
+                const sols = [];
+                for (let col = 0; col < cA; col++) {
+                    const Ai = A.map((row, r) => row.map((val, c) => c === col ? B[r][0] : val));
+                    const Di = math.det(Ai);
+                    const xi = Di / D;
+                    sols.push(`x_{${col+1}} = ${numToLatex(xi, useFrac)}`);
+                    addStep(steps, `Determinanta D_${col+1} (${col+1}. stolpec zamenjan z desno stranjo b):`,
+                        `D_{${col+1}} = \\det ${matrixToLatex(Ai, useFrac)} = ${numToLatex(Di, useFrac)} \\quad \\Longrightarrow \\quad x_{${col+1}} = \\frac{D_{${col+1}}}{D} = \\frac{${numToLatex(Di, useFrac)}}{${numToLatex(D, useFrac)}} = ${numToLatex(xi, useFrac)}`);
+                }
+                finalLatex = sols.join(', \\qquad ');
+            }
+            else if (op === 'solve') {
+                if (rA !== rB) throw new Error(`Število vrstic A (${rA}) in B (${rB}) se mora ujemati.`);
+                const aug = A.map((row, i) => [...row, ...B[i]]);
+                const resA = computeRREF(A, useFrac);
+                const resAug = computeRREF(aug, useFrac, cA);
+                steps = resAug.steps;
+
+                let rankAug = 0;
+                resAug.rref.forEach(row => { if (row.some(v => Math.abs(v) > 1e-8)) rankAug++; });
+
+                addStep(steps, 'Diskusija po Rouché-Capellijevem izreku (Pravilo 3.2, str. 51):',
+                    `\\text{rang}(A) = ${resA.rank}, \\qquad \\text{rang}([A|B]) = ${rankAug}, \\qquad \\text{št. neznank } n = ${cA}`);
+
+                if (resA.rank < rankAug) {
+                    finalLatex = `\\text{Protisloven sistem (nima rešitve): } \\text{rang}(A) = ${resA.rank} < \\text{rang}([A|B]) = ${rankAug}`;
+                } else if (resA.rank < cA && cB === 1) {
+                    // Izpiši parametrično rešitev s prostimi parametri (kot v Primeru 3.2 na str. 53–54!)
+                    const varNames = cA <= 4 ? ['x', 'y', 'z', 't'] : Array.from({length: cA}, (_, k) => `x_{${k+1}}`);
+                    const freeCols = [];
+                    for (let j = 0; j < cA; j++) if (!resAug.pivotCols.includes(j)) freeCols.push(j);
+
+                    const eqs = [];
+                    resAug.pivotCols.forEach((pCol, rowIdx) => {
+                        let rhs = numToLatex(resAug.rref[rowIdx][cA], useFrac);
+                        freeCols.forEach(fCol => {
+                            const coef = -resAug.rref[rowIdx][fCol];
+                            if (Math.abs(coef) > 1e-9) {
+                                const sgn = coef >= 0 ? ' + ' : ' - ';
+                                const absC = Math.abs(coef);
+                                const cStr = Math.abs(absC - 1) < 1e-9 ? '' : numToLatex(absC, useFrac);
+                                rhs += `${sgn}${cStr}${varNames[fCol]}`;
+                            }
+                        });
+                        eqs.push(`${varNames[pCol]} = ${rhs}`);
+                    });
+                    finalLatex = `\\infty \\text{ rešitev (prosti param.: } ${freeCols.map(f => varNames[f]).join(', ')}\\text{):} \\quad ${eqs.join(', \\; ')}`;
+                } else if (resA.rank < cA) {
+                    finalLatex = `\\text{Sistem ima } \\infty \\text{ rešitev: } \\text{RREF}([A|B]) = ${matrixToLatex(resAug.rref, useFrac, cA)}`;
+                } else {
+                    const X = resAug.rref.slice(0, cA).map(row => row.slice(cA));
+                    finalLatex = `X = ${matrixToLatex(X, useFrac)}`;
+                }
+            }
+            else if (op === 'solveRight') {
+                // Matrična enačba X · A = B => X = B · A^-1 (Razdelek 3.2.5 & Vaja 1, str. 64, 77)
+                if (rA !== cA) throw new Error('Matrika A mora biti kvadratna in obrnljiva.');
+                if (cB !== rA) throw new Error(`Za enačbo X·A = B se mora število stolpcev B (${cB}) ujemati z dimenzijo A (${rA}×${rA}).`);
+                const detA = math.det(A);
+                if (Math.abs(detA) < 1e-9) throw new Error('Matrika A je singularna (det A = 0), zato A⁻¹ ne obstaja.');
+                const Ainv = math.inv(A);
+                const X = math.multiply(B, Ainv);
+                addStep(steps, '1. Množenje matrične enačbe X · A = B z inverzom A⁻¹ Z DESNE strani (Razdelek 3.2.5, str. 64):',
+                    `X \\cdot A = B \\quad / \\cdot A^{-1} \\text{ (z desne)} \\quad \\Longrightarrow \\quad X = B \\cdot A^{-1}`);
+                addStep(steps, '2. Izračun A⁻¹ in množenje B · A⁻¹:',
+                    `A^{-1} = ${matrixToLatex(Ainv, useFrac)}, \\qquad X = ${matrixToLatex(B, useFrac)} \\cdot ${matrixToLatex(Ainv, useFrac)} = ${matrixToLatex(X, useFrac)}`);
+                finalLatex = `X = B \\cdot A^{-1} = ${matrixToLatex(X, useFrac)}`;
+            }
+            else if (op === 'diag') {
+                const dRes = diagonalizeMatrix(A, useFrac);
+                finalLatex = dRes.resLatex;
+                steps = dRes.steps;
+                if (dRes.eigVecs && rA === 2) drawEigen2DCanvas(dRes.eigVecs, dRes.diagVals, dRes.sym);
+            }
+            else if (op === 'pow') {
+                if (rA !== cA) throw new Error('Potenciramo lahko le kvadratne matrike.');
+                const k = parseInt(document.getElementById('scalar-k').value);
+                if (isNaN(k) || k < 1 || k > 30) throw new Error('Za eksplicitni izračun A^k vnesite naravno število k med 1 in 30.');
+
+                let Ak = Array.from({length: rA}, (_, i) => Array.from({length: rA}, (__, j) => i === j ? 1 : 0));
+                for (let step = 0; step < k; step++) Ak = math.multiply(Ak, A);
+
+                // Če je 2x2 ali 3x3 in diagonalizabilna, prikaži eleganten postopek A^k = P D^k P^-1 (Pravilo 3.5, str. 70!)
+                if (rA === 2 || rA === 3) {
+                    try {
+                        const dRes = diagonalizeMatrix(A, useFrac);
+                        if (dRes.D) {
+                            const Dk = dRes.D.map((row, i) => row.map((v, j) => i === j ? Math.pow(v, k) : 0));
+                            addStep(steps, `Potenciranje z diagonalizacijo A^${k} = P · D^${k} · P⁻¹ (Pravilo 3.5, str. 70):`,
+                                `A^{${k}} = ${matrixToLatex(dRes.P, useFrac)} \\cdot ${matrixToLatex(Dk, useFrac)} \\cdot ${matrixToLatex(dRes.Pinv, useFrac)} = ${matrixToLatex(Ak, useFrac)}`);
+                        }
+                    } catch (e) {}
+                }
+                finalLatex = `A^{${k}} = ${matrixToLatex(Ak, useFrac)}`;
+            }
+
+            document.getElementById('result-box').style.display = 'block';
+            renderLatex('result-latex', finalLatex, true);
+
+            const stepsBox = document.getElementById('steps-box');
+            const stepsList = document.getElementById('steps-list');
+            stepsList.innerHTML = '';
+            if (steps.length > 0) {
+                stepsBox.style.display = 'block';
+                steps.forEach(s => {
+                    const item = document.createElement('div');
+                    item.className = 'step-item';
+                    item.innerHTML = `<div class="step-desc">${s.desc}</div><div class="step-math"></div>`;
+                    stepsList.appendChild(item);
+                    if (s.latex) renderLatex(item.querySelector('.step-math'), s.latex, true);
+                });
+            } else { stepsBox.style.display = 'none'; }
+
+        } catch (err) {
+            document.getElementById('result-box').style.display = 'block';
+            document.getElementById('result-latex').innerHTML = `<span style="color:#b91c1c; font-weight:600;">Opozorilo: ${err.message}</span>`;
+            document.getElementById('steps-box').style.display = 'none';
+        }
+    }
+
+    function generateShareQr() {
+        const rA = parseInt(document.getElementById('rA').value), cA = parseInt(document.getElementById('cA').value);
+        const rB = parseInt(document.getElementById('rB').value), cB = parseInt(document.getElementById('cB').value);
+        showQrForParams({
+            A: JSON.stringify(readGrid('grid-a', rA, cA)),
+            B: JSON.stringify(readGrid('grid-b', rB, cB)),
+            op: lastOp || 'solve',
+            k: document.getElementById('scalar-k').value,
+            frac: document.getElementById('use-fractions').checked ? '1' : '0'
+        });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const params = getQueryParams();
+        if (params.preset && PRESETS[params.preset]) {
+            document.getElementById('preset-select').value = params.preset;
+            applyPreset(params.preset);
+        } else if (params.A) {
+            try {
+                const A = JSON.parse(params.A), B = params.B ? JSON.parse(params.B) : [[0]];
+                document.getElementById('rA').value = A.length; document.getElementById('cA').value = A[0].length;
+                document.getElementById('rB').value = B.length; document.getElementById('cB').value = B[0].length;
+                if (params.k) document.getElementById('scalar-k').value = params.k;
+                if (params.frac !== undefined) document.getElementById('use-fractions').checked = params.frac === '1';
+                buildGrid('grid-a', A.length, A[0].length, A);
+                buildGrid('grid-b', B.length, B[0].length, B);
+                if (params.op) runOp(params.op);
+            } catch (e) { resizeGrids(); }
+        } else {
+            document.getElementById('preset-select').value = 'ing310';
+            applyPreset('ing310');
+        }
+    });
+</script>
+</body>
+</html>
