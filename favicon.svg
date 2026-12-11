@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Temno modro ozadje (barva portala VŠGI Kranj) -->
+  <rect x="0" y="0" width="64" height="64" rx="14" ry="14" fill="#1e3a8a"/>
+
+  <!-- Rečni valovi pod mostom -->
+  <path d="M 8 51.5 Q 20 48.8 32 51.5 T 56 51.5" fill="none" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 8 56.2 Q 20 53.5 32 56.2 T 56 56.2" fill="none" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Navpične vešalke / rebra -->
+  <g fill="#ffffff">
+    <rect x="17.8" y="19.5" width="2.3" height="19.5" rx="0.8"/>
+    <rect x="24.3" y="15.8" width="2.3" height="23.2" rx="0.8"/>
+    <rect x="30.85" y="13.0" width="2.3" height="26.0" rx="0.8"/>
+    <rect x="37.4" y="15.8" width="2.3" height="23.2" rx="0.8"/>
+    <rect x="43.9" y="19.5" width="2.3" height="19.5" rx="0.8"/>
+  </g>
+
+  <!-- Notranji oranžni parabolični lok (poudarek) -->
+  <path d="M 12.8 39.5 Q 32 7.5 51.2 39.5" fill="none" stroke="#f59e0b" stroke-width="3.2" stroke-linecap="round"/>
+
+  <!-- Zunanji beli nosilni parabolični lok -->
+  <path d="M 10.2 39.5 Q 32 2.8 53.8 39.5" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round"/>
+
+  <!-- Krajna opornika (stebra) -->
+  <rect x="8.2" y="40.5" width="5.8" height="9.5" rx="0.8" fill="#ffffff"/>
+  <rect x="50.0" y="40.5" width="5.8" height="9.5" rx="0.8" fill="#ffffff"/>
+
+  <!-- Mostna prekladna plošča (vozišče) -->
+  <rect x="5.5" y="37.8" width="53.0" height="3.4" rx="1.0" fill="#ffffff"/>
+  <rect x="13.8" y="40.6" width="36.4" height="1.8" rx="0.6" fill="#f59e0b"/>
+</svg>
