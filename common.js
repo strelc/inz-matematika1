@@ -15,6 +15,19 @@ const PAGES = [
 ];
 
 function initPortal(activeId) {
+    // Samodejna povezava favicon kompleta na vseh podstraneh portala
+    if (!document.querySelector("link[rel='icon']")) {
+        const icons = [
+            { rel: 'icon', type: 'image/svg+xml', href: 'favicon.svg' },
+            { rel: 'alternate icon', type: 'image/png', href: 'favicon.png' },
+            { rel: 'apple-touch-icon', sizes: '180x180', href: 'apple-touch-icon.png' }
+        ];
+        icons.forEach(cfg => {
+            const link = document.createElement('link');
+            Object.entries(cfg).forEach(([k, v]) => link.setAttribute(k, v));
+            document.head.appendChild(link);
+        });
+    }
     const navHost = document.getElementById('app-nav');
     if (navHost) {
         const linksHtml = PAGES.map(p =>
